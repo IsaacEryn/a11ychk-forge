@@ -3,6 +3,7 @@ import { kvs } from '@forge/kvs';
 import {
   A11ychkError, createScan, deleteKey, getScan, hasKey, isMockMode, saveKey,
 } from './lib/a11ychk';
+import { closeFixedIssues, createIssues, getIssueViolation, listProjects } from './lib/jira';
 
 const LATEST_SCAN = 'scan:latest';
 const ADMIN_MODULES = new Set(['jira-admin-page', 'confluence-settings']);
@@ -49,6 +50,44 @@ resolver.define('getSetup', async () => ({
 resolver.define('startScan', async ({ payload }) => startScan(payload?.url));
 
 resolver.define('getScan', async ({ payload }) => fetchScan(payload?.id));
+
+resolver.define('listProjects', async () => {
+  try {
+    return { projects: await listProjects() };
+  } catch (e) {
+    console.error('listProjects failed', e.status, e.message);
+    return { error: { code: 'jira', message: `Could not load projects: ${e.message}` } };
+  }
+});
+
+// 검사 결과는 화면이 보낸 값을 믿지 않고 a11ychk에서 다시 읽는다.
+async function issuesFromScan(scanId, projectKey) {
+  const id = scanId || (await kvs.get(LATEST_SCAN))?.id;
+  if (!id) return { error: { code: 'noScan', message: 'Run a scan first.' } };
+  const fetched = await fetchScan(id);
+  if (fetched.error) return fetched;
+  if (fetched.scan.status !== 'done') return { error: { code: 'notDone', message: 'The scan has not finished yet.' } };
+  try {
+    const created = await createIssues({ projectKey, scan: fetched.scan });
+    const { closed, stillFailing } = await closeFixedIssues({ projectKey, scan: fetched.scan });
+    return { result: { ...created, closed, stillFailing } };
+  } catch (e) {
+    console.error('createIssues failed', e.status, e.message);
+    return { error: { code: 'jira', message: `Jira did not accept the issues: ${e.message}` } };
+  }
+}
+
+resolver.define('createIssues', async ({ payload }) => issuesFromScan(payload?.scanId, payload?.projectKey));
+
+resolver.define('getIssueViolation', async ({ context }) => {
+  const key = context?.extension?.issue?.key;
+  if (!key) return { violation: null };
+  try {
+    return { violation: await getIssueViolation(key) };
+  } catch (e) {
+    return { error: { code: 'jira', message: e.message } };
+  }
+});
 
 // 키 저장·삭제는 Jira 관리자 화면(jira:adminPage)에서 부른 요청만 받는다.
 resolver.define('saveKey', async ({ payload, context }) => {
@@ -99,5 +138,18 @@ export async function mcpGetScan(payload) {
     ...lines,
     violations.length > 20 ? `...and ${violations.length - 20} more.` : '',
     s.reportUrl ? `Full report: ${s.reportUrl}` : '',
+  ].filter(Boolean).join('\n');
+}
+
+export async function mcpCreateIssues(payload) {
+  const projectKey = String(payload?.projectKey ?? '').trim().toUpperCase();
+  const out = await issuesFromScan(payload?.scanId, projectKey);
+  if (out.error) return `Could not create issues: ${out.error.message}`;
+  const { created, skipped, total } = out.result;
+  return [
+    `${total} violations considered (best-practice advisories excluded).`,
+    `Created ${created.length} issue(s)${created.length ? `: ${created.map((c) => c.key).join(', ')}` : ''}.`,
+    skipped.length ? `Skipped ${skipped.length} already tracked: ${skipped.map((c) => c.key).join(', ')}.` : '',
+    out.result.closed.length ? `Closed ${out.result.closed.length} issue(s) whose violation is gone: ${out.result.closed.join(', ')}.` : '',
   ].filter(Boolean).join('\n');
 }

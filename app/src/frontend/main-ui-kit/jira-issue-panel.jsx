@@ -1,8 +1,49 @@
-import React from 'react';
-import ForgeReconciler, { Text } from '@forge/react';
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, {
+  Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Strong, Text,
+} from '@forge/react';
+import { invoke } from '@forge/bridge';
 
-// 위반과 연결된 이슈면 위반 정보·재검사 상태를 보여 줄 자리(12/13~ 작업).
-const App = () => <Text>This issue is not linked to an accessibility violation yet.</Text>;
+const IMPACT_APPEARANCE = { critical: 'removed', serious: 'moved', moderate: 'inprogress', minor: 'default' };
+
+// 이슈에 붙은 a11ychk 속성(위반 정보)을 보여 준다. a11ychk가 만든 이슈가 아니면 짧게 안내만 한다.
+const App = () => {
+  const [state, setState] = useState(null);
+
+  useEffect(() => {
+    invoke('getIssueViolation').then(setState);
+  }, []);
+
+  if (!state) return <Spinner label="Loading accessibility details" />;
+  if (state.error) {
+    return (
+      <SectionMessage appearance="error">
+        <Text>{state.error.message}</Text>
+      </SectionMessage>
+    );
+  }
+  const v = state.violation;
+  if (!v) return <Text>This issue is not linked to an accessibility violation.</Text>;
+
+  return (
+    <Stack space="space.150">
+      <Inline space="space.100" alignBlock="center">
+        <Lozenge appearance={IMPACT_APPEARANCE[v.impact]}>{v.impact}</Lozenge>
+        <Lozenge appearance={v.state === 'resolved' ? 'success' : 'default'}>
+          {v.state === 'resolved' ? 'Fixed in last scan' : 'Still failing'}
+        </Lozenge>
+      </Inline>
+      <Text><Strong>Rule:</Strong> {v.title} ({v.ruleId})</Text>
+      <Text>
+        <Strong>Criteria:</Strong> {v.wcag.length ? `WCAG ${v.wcag.join(', ')}` : 'Best practice'}
+        {v.kwcag.length ? ` · ${v.kwcag.map((k) => `KWCAG ${k.number} ${k.name}`).join(', ')}` : ''}
+      </Text>
+      <Text><Strong>Element:</Strong> {v.selector}</Text>
+      <Link href={v.pageUrl} openNewTab>Open the page</Link>
+      <Text>Last checked {new Date(v.lastSeenAt).toLocaleString()}.</Text>
+    </Stack>
+  );
+};
 
 ForgeReconciler.render(
   <React.StrictMode>

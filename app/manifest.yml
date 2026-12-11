@@ -42,6 +42,7 @@ modules:
       tools:
         - start-accessibility-scan
         - get-accessibility-scan
+        - create-jira-issues-from-scan
   action:
     - key: start-accessibility-scan
       name: Start accessibility scan
@@ -72,6 +73,25 @@ modules:
           required: false
           description: Scan id from start-accessibility-scan. Omit to use the most recent
             scan on this site.
+    - key: create-jira-issues-from-scan
+      name: Sync scan to Jira issues
+      function: mcp-create-issues
+      actionVerb: CREATE
+      description: >
+        Syncs a finished accessibility scan to a Jira project: creates one issue per new violation
+        (skipping ones already tracked, and best-practice advisories) and closes open issues whose
+        violation no longer appears on the scanned page, with a comment.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Key of the Jira project to create the issues in, for example WEB.
+        scanId:
+          title: Scan id
+          type: string
+          required: false
+          description: Scan id of a finished scan. Omit to use the most recent scan on this site.
   function:
     - key: resolver
       handler: index.handler
@@ -79,6 +99,8 @@ modules:
       handler: index.mcpStartScan
     - key: mcp-get-scan
       handler: index.mcpGetScan
+    - key: mcp-create-issues
+      handler: index.mcpCreateIssues
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -90,6 +112,8 @@ resources:
 permissions:
   scopes:
     - storage:app
+    - read:jira-work
+    - write:jira-work
   external:
     fetch:
       backend:

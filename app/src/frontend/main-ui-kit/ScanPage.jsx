@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Box, Button, DynamicTable, ErrorMessage, Heading, HelperMessage, Inline, Label, Link,
-  Lozenge, SectionMessage, Spinner, Stack, Strong, Text, Textfield,
+  Lozenge, SectionMessage, Select, Spinner, Stack, Strong, Text, Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -15,10 +15,11 @@ const head = {
     { key: 'issue', content: 'Issue' },
     { key: 'criteria', content: 'WCAG / KWCAG' },
     { key: 'where', content: 'Element' },
+    { key: 'jira', content: 'Jira issue' },
   ],
 };
 
-const rowsOf = (violations) =>
+const rowsOf = (violations, tracked) =>
   [...violations]
     .sort((a, b) => IMPACT_ORDER[a.impact] - IMPACT_ORDER[b.impact])
     .map((v) => ({
@@ -37,6 +38,12 @@ const rowsOf = (violations) =>
         },
         // html 스니펫은 텍스트로만 보여 준다.
         { key: 'where', content: <Text>{v.selector}</Text> },
+        {
+          key: 'jira',
+          content: tracked[v.signature]
+            ? <Link href={`/browse/${tracked[v.signature]}`}>{tracked[v.signature]}</Link>
+            : <Text>{v.bestPractice ? 'Not filed (advisory)' : '—'}</Text>,
+        },
       ],
     }));
 
@@ -48,6 +55,12 @@ export const ScanPage = ({ product }) => {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef(null);
+  const [projects, setProjects] = useState(null);
+  const [project, setProject] = useState(null);
+  const [projectError, setProjectError] = useState('');
+  const [filing, setFiling] = useState(false);
+  const [filed, setFiled] = useState(null);
+  const [tracked, setTracked] = useState({});
 
   const poll = async (id) => {
     const res = await invoke('getScan', { id });
@@ -69,8 +82,35 @@ export const ScanPage = ({ product }) => {
         poll(s.latest.id);
       }
     });
+    if (product === 'Jira') {
+      invoke('listProjects').then((r) => {
+        if (r.error) setProjectError(r.error.message);
+        else setProjects(r.projects);
+      });
+    }
     return () => clearTimeout(timer.current);
   }, []);
+
+  const onFile = async () => {
+    setFiled(null);
+    if (filing) return;
+    if (!project) {
+      setProjectError('Choose the project to create the issues in.');
+      return;
+    }
+    setProjectError('');
+    setFiling(true);
+    const res = await invoke('createIssues', { scanId: scan.id, projectKey: project.value });
+    setFiling(false);
+    if (res.error) {
+      setProjectError(res.error.message);
+      return;
+    }
+    const map = { ...tracked };
+    [...res.result.created, ...res.result.skipped].forEach((c) => { map[c.signature] = c.key; });
+    setTracked(map);
+    setFiled(res.result);
+  };
 
   const onScan = async () => {
     setError(null);
@@ -87,6 +127,9 @@ export const ScanPage = ({ product }) => {
       return;
     }
     setFieldError('');
+    // 새 검사를 시작하면 앞 검사의 동기화 결과는 지운다.
+    setFiled(null);
+    setTracked({});
     setBusy(true);
     clearTimeout(timer.current);
     const res = await invoke('startScan', { url: url.trim() });
@@ -183,7 +226,46 @@ export const ScanPage = ({ product }) => {
             <Text><Strong>Serious:</Strong> {scan.summary.byImpact.serious}</Text>
           </Inline>
           {scan.reportUrl && <Link href={scan.reportUrl} openNewTab>Open the full A11Y Check report</Link>}
-          <DynamicTable caption="Violations" head={head} rows={rowsOf(scan.violations)} rowsPerPage={20} />
+          {product === 'Jira' && (
+            <Box>
+              <Label labelFor="jira-project">Project for new issues</Label>
+              <Inline space="space.100" alignBlock="start">
+                <Box xcss={{ width: '320px' }}>
+                  <Select
+                    inputId="jira-project"
+                    isLoading={!projects && !projectError}
+                    options={(projects ?? []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }))}
+                    value={project}
+                    onChange={setProject}
+                    placeholder="Choose a project"
+                  />
+                </Box>
+                <Button appearance="primary" onClick={onFile}>
+                  {filing ? 'Syncing…' : 'Sync to Jira'}
+                </Button>
+              </Inline>
+              {projectError ? (
+                <ErrorMessage>{projectError}</ErrorMessage>
+              ) : (
+                <HelperMessage>Creates one issue per new violation and closes issues whose violation is gone from this scan.</HelperMessage>
+              )}
+            </Box>
+          )}
+          {filed && (
+            <SectionMessage appearance="success" title="Jira is up to date">
+              <Text>
+                {`${filed.created.length} created · ${filed.skipped.length} already tracked · ${filed.closed.length} closed as fixed`}
+              </Text>
+              {filed.closed.length > 0 && <Text>{`Closed: ${filed.closed.join(', ')}`}</Text>}
+            </SectionMessage>
+          )}
+          <DynamicTable
+            caption="Violations"
+            head={product === 'Jira' ? head : { cells: head.cells.filter((c) => c.key !== 'jira') }}
+            rows={rowsOf(scan.violations, tracked).map((r) =>
+              product === 'Jira' ? r : { ...r, cells: r.cells.filter((c) => c.key !== 'jira') })}
+            rowsPerPage={20}
+          />
         </Stack>
       )}
     </Stack>

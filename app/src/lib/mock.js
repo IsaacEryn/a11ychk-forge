@@ -1,13 +1,25 @@
 // 데모 모드용 가짜 검사. 실제 API 응답 모양(docs/integration-api.md의 GET 응답)을 그대로 따른다.
 // 운영 연동이 되기 전 화면·Rovo 도구 개발과, 키가 없는 시연에만 쓴다.
 
+import { createHash } from 'node:crypto';
+import { kvs } from '@forge/kvs';
+
 const RUN_MS = 20_000;
+
+// 실제 API처럼 규칙·페이지·선택자로 서명을 만든다(같은 URL을 다시 검사하면 같은 서명).
+const signatureOf = (ruleId, pageUrl, selector) =>
+  `v1_${createHash('sha256').update(`${ruleId}|${pageUrl.replace(/#.*$/, '').replace(/\/$/, '')}|${selector}`).digest('hex').slice(0, 32)}`;
 
 const encode = (s) => Buffer.from(s, 'utf8').toString('base64url');
 const decode = (s) => Buffer.from(s, 'base64url').toString('utf8');
 
-export function mockCreateScan(url) {
-  return { id: `mock-${Date.now()}-${encode(url)}`, status: 'queued' };
+// 같은 URL의 몇 번째 검사인지 센다. 두 번째 검사부터는 이미지 대체 텍스트를 "고친" 결과를 돌려주어
+// 재검사로 이슈가 닫히는 흐름을 시연할 수 있게 한다.
+export async function mockCreateScan(url) {
+  const counterKey = `mock:round:${createHash('sha256').update(url).digest('hex').slice(0, 16)}`;
+  const round = ((await kvs.get(counterKey)) ?? 0) + 1;
+  await kvs.set(counterKey, round);
+  return { id: `mock-${Date.now()}-${round}-${encode(url)}`, status: 'queued' };
 }
 
 const sample = (pageUrl) => [
@@ -51,8 +63,8 @@ const sample = (pageUrl) => [
     help: 'Do not skip heading levels: an `<h4>` should follow an `<h3>`, not an `<h2>`.',
     selector: 'section.news > h4', html: '<h4>Latest news</h4>',
   },
-].map((v, i) => ({
-  signature: `v1_mock${String(i).padStart(28, '0')}`,
+].map((v) => ({
+  signature: signatureOf(v.ruleId, pageUrl, v.selector),
   pageUrl,
   bestPractice: false,
   helpUrl: `https://dequeuniversity.com/rules/axe/4.10/${v.ruleId}?application=axeAPI`,
@@ -60,7 +72,9 @@ const sample = (pageUrl) => [
 }));
 
 export function mockGetScan(id) {
-  const [, ts, encoded] = String(id).split('-');
+  const parts = String(id).split('-');
+  // 옛 형식(mock-ts-url)도 읽는다.
+  const [ts, round, encoded] = parts.length >= 4 ? [parts[1], Number(parts[2]), parts.slice(3).join('-')] : [parts[1], 1, parts[2]];
   const createdAt = Number(ts);
   const url = encoded ? decode(encoded) : 'https://example.com/';
   const base = { id, url, createdAt: new Date(createdAt).toISOString() };
@@ -69,7 +83,7 @@ export function mockGetScan(id) {
   if (elapsed < RUN_MS / 4) return { ...base, status: 'queued' };
   if (elapsed < RUN_MS) return { ...base, status: 'running' };
 
-  const violations = sample(url);
+  const violations = sample(url).filter((v) => round < 2 || v.ruleId !== 'image-alt');
   const byImpact = { critical: 0, serious: 0, moderate: 0, minor: 0 };
   violations.forEach((v) => { byImpact[v.impact] += 1; });
   return {
@@ -79,8 +93,8 @@ export function mockGetScan(id) {
     finishedAt: new Date(createdAt + RUN_MS).toISOString(),
     reportUrl: null,
     summary: {
-      complianceRate: 78,
-      scores: { automated: 78, manual: 0, combined: 78 },
+      complianceRate: round < 2 ? 78 : 86,
+      scores: round < 2 ? { automated: 78, manual: 0, combined: 78 } : { automated: 86, manual: 0, combined: 86 },
       pageCount: 1,
       scannedPageCount: 1,
       totalViolations: violations.length,
