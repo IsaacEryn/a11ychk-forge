@@ -4,6 +4,16 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
+// 이슈 속성은 이슈를 편집할 수 있는 사람이면 REST로 바꿀 수 있다. http(s) 주소만 링크로 만든다.
+const safeUrl = (u) => {
+  try {
+    const p = new URL(u);
+    return p.protocol === 'http:' || p.protocol === 'https:' ? p.href : null;
+  } catch {
+    return null;
+  }
+};
+
 const IMPACT_APPEARANCE = { critical: 'removed', serious: 'moved', moderate: 'inprogress', minor: 'default' };
 
 // 이슈에 붙은 a11ychk 속성(위반 정보)을 보여 준다. a11ychk가 만든 이슈가 아니면 짧게 안내만 한다.
@@ -39,7 +49,11 @@ const App = () => {
         {v.kwcag.length ? ` · ${v.kwcag.map((k) => `KWCAG ${k.number} ${k.name}`).join(', ')}` : ''}
       </Text>
       <Text><Strong>Element:</Strong> {v.selector}</Text>
-      <Link href={v.pageUrl} openNewTab>Open the page</Link>
+      {safeUrl(v.pageUrl) ? (
+        <Link href={safeUrl(v.pageUrl)} openNewTab>Open the page</Link>
+      ) : (
+        <Text>Page: {String(v.pageUrl ?? '')}</Text>
+      )}
       <Text>Last checked {new Date(v.lastSeenAt).toLocaleString()}.</Text>
     </Stack>
   );

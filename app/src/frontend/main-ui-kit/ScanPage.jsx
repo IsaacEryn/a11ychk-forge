@@ -225,7 +225,7 @@ export const ScanPage = ({ product }) => {
             <Text><Strong>Critical:</Strong> {scan.summary.byImpact.critical}</Text>
             <Text><Strong>Serious:</Strong> {scan.summary.byImpact.serious}</Text>
           </Inline>
-          {scan.reportUrl && <Link href={scan.reportUrl} openNewTab>Open the full A11Y Check report</Link>}
+          {/^https:\/\/www\.a11ychk\.com\//.test(scan.reportUrl ?? '') && <Link href={scan.reportUrl} openNewTab>Open the full A11Y Check report</Link>}
           {product === 'Jira' && (
             <Box>
               <Label labelFor="jira-project">Project for new issues</Label>

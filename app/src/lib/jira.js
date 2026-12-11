@@ -59,7 +59,9 @@ async function findExisting(projectKey, signatures) {
 const text = (t, marks) => ({ type: 'text', text: String(t), ...(marks ? { marks } : {}) });
 const para = (...content) => ({ type: 'paragraph', content });
 const heading = (t) => ({ type: 'heading', attrs: { level: 3 }, content: [text(t)] });
-const link = (label, href) => text(label, [{ type: 'link', attrs: { href } }]);
+// http(s)가 아닌 주소는 링크로 만들지 않고 글자로만 넣는다.
+const link = (label, href) =>
+  /^https?:\/\//i.test(String(href)) ? text(label, [{ type: 'link', attrs: { href } }]) : text(label);
 // 개선 안내는 마크다운이다. 백틱으로 감싼 부분만 코드 서식으로 바꾸고 나머지는 글자 그대로 둔다.
 const inlineMarkdown = (md) =>
   String(md).split(/(`[^`]+`)/).filter(Boolean).map((part) =>
