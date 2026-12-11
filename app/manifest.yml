@@ -61,6 +61,7 @@ modules:
         - get-accessibility-scan
         - create-jira-issues-from-scan
         - check-confluence-page
+        - publish-confluence-report
   action:
     - key: check-confluence-page
       name: Check Confluence page accessibility
@@ -128,6 +129,29 @@ modules:
           type: string
           required: false
           description: Scan id of a finished scan. Omit to use the most recent scan on this site.
+    - key: publish-confluence-report
+      name: Publish accessibility report to Confluence
+      function: mcp-publish-report
+      actionVerb: CREATE
+      description: >
+        Publishes a finished accessibility scan as a Confluence report page with WCAG 2.2 AA and
+        KWCAG 2.2 compliance rate, impact summary, grouped findings, and fix guidance.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: true
+          description: Key of the Confluence space to publish the report in, for example ENG.
+        scanId:
+          title: Scan id
+          type: string
+          required: false
+          description: Scan id of a finished scan. Omit to use the most recent scan on this site.
+        title:
+          title: Page title
+          type: string
+          required: false
+          description: Optional Confluence page title. Omit to use the default title with host and date.
   function:
     - key: resolver
       handler: index.handler
@@ -139,6 +163,8 @@ modules:
       handler: index.mcpCreateIssues
     - key: mcp-check-page
       handler: index.mcpCheckConfluencePage
+    - key: mcp-publish-report
+      handler: index.mcpPublishReport
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -155,6 +181,8 @@ permissions:
     - read:jira-work
     - write:jira-work
     - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
   external:
     fetch:
       backend:

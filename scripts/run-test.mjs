@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../app/', import.meta.url));
 const files = readdirSync(`${root}test`).filter((f) => f.endsWith('.test.mjs'));
 const outdir = `${root}test/.out`;
-await build({ entryPoints: files.map((f) => `${root}test/${f}`), bundle: true, platform: 'node', format: 'esm', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'error', external: ['node:*'] });
+await build({ entryPoints: files.map((f) => `${root}test/${f}`), bundle: true, platform: 'node', format: 'esm', outdir, outExtension: { '.js': '.mjs' }, logLevel: 'error', external: ['node:*', '@forge/*'] });
 const outs = readdirSync(outdir).map((f) => `${outdir}/${f}`);
 const r = spawnSync(process.execPath, ['--test', ...outs], { stdio: 'inherit' });
 rmSync(outdir, { recursive: true, force: true });

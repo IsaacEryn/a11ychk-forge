@@ -5,6 +5,7 @@ import {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { PageCheck } from './PageCheck';
+import { PublishReport } from './PublishReport';
 
 const POLL_MS = 12_000;
 const IMPACT_APPEARANCE = { critical: 'removed', serious: 'moved', moderate: 'inprogress', minor: 'default' };
@@ -62,6 +63,7 @@ export const ScanPage = ({ product }) => {
   const [filing, setFiling] = useState(false);
   const [filed, setFiled] = useState(null);
   const [tracked, setTracked] = useState({});
+  const [scanAttempt, setScanAttempt] = useState(0);
 
   const poll = async (id) => {
     const res = await invoke('getScan', { id });
@@ -131,9 +133,10 @@ export const ScanPage = ({ product }) => {
       return;
     }
     setFieldError('');
-    // 새 검사를 시작하면 앞 검사의 동기화 결과는 지운다.
+    // 새 검사를 시작하면 앞 검사의 동기화·게시 결과는 지운다.
     setFiled(null);
     setTracked({});
+    setScanAttempt((n) => n + 1);
     setBusy(true);
     clearTimeout(timer.current);
     const res = await invoke('startScan', { url: url.trim() });
@@ -270,6 +273,13 @@ export const ScanPage = ({ product }) => {
               {filed.closed.length > 0 && <Text>{`Closed: ${filed.closed.join(', ')}`}</Text>}
             </SectionMessage>
           )}
+          <PublishReport
+            product={product}
+            source="web-scan"
+            scan={scan}
+            resetKey={`${scan.id}-${scanAttempt}`}
+            idPrefix="scan-report"
+          />
           <DynamicTable
             caption="Violations"
             head={product === 'Jira' ? head : { cells: head.cells.filter((c) => c.key !== 'jira') }}

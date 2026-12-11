@@ -4,6 +4,7 @@ import {
   SectionMessage, Spinner, Stack, Strong, Text, Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { PublishReport } from './PublishReport';
 
 const IMPACT_APPEARANCE = { critical: 'removed', serious: 'moved', moderate: 'inprogress', minor: 'default' };
 const IMPACT_ORDER = { critical: 0, serious: 1, moderate: 2, minor: 3 };
@@ -52,6 +53,7 @@ export const PageCheck = ({ auto = false }) => {
 
   const run = async (input) => {
     setError(null);
+    setResult(null);
     setBusy(true);
     const res = await invoke('checkPage', input ? { page: input } : {});
     setBusy(false);
@@ -106,6 +108,13 @@ export const PageCheck = ({ auto = false }) => {
             <Text><Strong>Critical:</Strong> {result.summary.byImpact.critical}</Text>
             <Text><Strong>Serious:</Strong> {result.summary.byImpact.serious}</Text>
           </Inline>
+          <PublishReport
+            product="Confluence"
+            source="confluence-page"
+            scan={result}
+            resetKey={`${result.id}-${result.checkedAt}`}
+            idPrefix="page-report"
+          />
           {result.violations.length === 0 ? (
             <SectionMessage appearance="success" title="No document-level problems found">
               <Text>Colour contrast and keyboard use depend on the theme and are not checked here.</Text>

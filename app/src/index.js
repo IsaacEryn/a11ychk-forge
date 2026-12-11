@@ -5,6 +5,7 @@ import {
 } from './lib/a11ychk';
 import { checkConfluencePage, pageIdFrom } from './lib/confluence';
 import { closeFixedIssues, createIssues, dashboardCounts, getIssueViolation, listProjects } from './lib/jira';
+import { defaultReportTitle, listSpaces, publishReport, reportAdf } from './lib/report';
 
 const LATEST_SCAN = 'scan:latest';
 const HISTORY = 'scan:history';
@@ -133,6 +134,54 @@ resolver.define('checkPage', async ({ payload, context }) => {
   }
 });
 
+resolver.define('listSpaces', async () => {
+  try {
+    return { spaces: await listSpaces() };
+  } catch (e) {
+    console.error('listSpaces failed', e.status, e.message);
+    return { error: { code: 'confluence', message: `Could not load Confluence spaces: ${e.message}` } };
+  }
+});
+
+// 웹 검사는 a11ychk에서 다시 읽고, Confluence 페이지 검사는 화면이 가진 결과를 받아 보고서로 게시한다.
+async function publishScanReport({ scanId, pageCheck, spaceId, title }) {
+  const cleanSpaceId = String(spaceId ?? '').trim();
+  if (!cleanSpaceId) return { error: { code: 'noSpace', message: 'Choose a Confluence space first.' } };
+
+  let scan;
+  let source;
+  if (pageCheck && typeof pageCheck === 'object' && Array.isArray(pageCheck.violations)) {
+    scan = pageCheck;
+    source = 'confluence-page';
+  } else {
+    const id = scanId || (await kvs.get(LATEST_SCAN))?.id;
+    if (!id) return { error: { code: 'noScan', message: 'Run a scan first.' } };
+    const fetched = await fetchScan(id);
+    if (fetched.error) return fetched;
+    if (fetched.scan.status !== 'done') return { error: { code: 'notDone', message: 'The scan has not finished yet.' } };
+    scan = fetched.scan;
+    source = 'web-scan';
+  }
+
+  try {
+    const pageTitle = String(title ?? '').trim() || defaultReportTitle(scan, source);
+    const adf = reportAdf(scan, { source });
+    const page = await publishReport({ spaceId: cleanSpaceId, title: pageTitle, adf });
+    return { page };
+  } catch (e) {
+    console.error('publishReport failed', e.status, e.message);
+    return { error: { code: 'confluence', message: `Could not publish the report: ${e.message}` } };
+  }
+}
+
+resolver.define('publishReport', async ({ payload }) =>
+  publishScanReport({
+    scanId: payload?.scanId,
+    pageCheck: payload?.pageCheck ?? payload?.result,
+    spaceId: payload?.spaceId,
+    title: payload?.title,
+  }));
+
 // 키 저장·삭제는 Jira 관리자 화면(jira:adminPage)에서 부른 요청만 받는다.
 resolver.define('saveKey', async ({ payload, context }) => {
   if (!ADMIN_MODULES.has(context?.moduleKey)) return errorPayload(new A11ychkError(403, 'forbidden', 'Only site admins can change the key.'));
@@ -214,4 +263,28 @@ export async function mcpCheckConfluencePage(payload) {
   } catch (e) {
     return `Could not check the page: ${e.message}`;
   }
+}
+
+export async function mcpPublishReport(payload) {
+  const spaceKey = String(payload?.spaceKey ?? '').trim();
+  if (!spaceKey) return 'Give a Confluence space key (for example ENG) to publish the report in.';
+  let spaces;
+  try {
+    spaces = await listSpaces();
+  } catch (e) {
+    return `Could not load Confluence spaces: ${e.message}`;
+  }
+  const space = spaces.find((s) => String(s.key).toLowerCase() === spaceKey.toLowerCase());
+  if (!space) {
+    const available = spaces.slice(0, 10).map((s) => s.key).join(', ');
+    return `Could not find a Confluence space with key "${spaceKey}".${available ? ` Available spaces: ${available}.` : ''}`;
+  }
+  const out = await publishScanReport({
+    scanId: payload?.scanId,
+    spaceId: space.id,
+    title: payload?.title,
+  });
+  if (out.error) return `Could not publish the report: ${out.error.message}`;
+  const { id, url, title } = out.page;
+  return `Published accessibility report "${title}" to space ${space.key} (page id ${id})${url ? `: ${url}` : '.'}`;
 }
