@@ -68,7 +68,7 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
   let lastHeadingText = '';
   const counters = {};
 
-  const headingContext = () => lastHeadingText ? `under "${lastHeadingText}"` : 'before the first heading';
+  const headingContext = () => lastHeadingText ? `under "${clip(lastHeadingText, 40)}"` : 'before the first heading';
 
   const add = (ruleId, key, snippet, description, selector = key) => {
     const rule = ruleOf(ruleId);
