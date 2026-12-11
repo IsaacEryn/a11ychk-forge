@@ -15,6 +15,8 @@ const IMPACTS = [
 const IMPACT_PALETTE = IMPACTS.map(({ label, color }) => ({ key: label, value: color }));
 
 const shortDate = (iso) => (iso ? iso.slice(5, 10).replace('-', '/') : '');
+// 같은 날 검사가 여러 번이면 x축이 겹치므로 차트에는 시각(UTC)까지 붙인다.
+const shortDateTime = (iso) => (iso ? `${shortDate(iso)} ${iso.slice(11, 16)}` : '');
 
 const Stat = ({ label, value }) => (
   <Box xcss={{ minWidth: '96px' }}>
@@ -35,7 +37,8 @@ const App = () => {
   const { counts, history, error } = data;
   const last = history[history.length - 1];
   const prev = history[history.length - 2];
-  const delta = last && prev ? last.complianceRate - prev.complianceRate : null;
+  // 소수 계산 오차(-22.7999…)가 보이지 않게 소수 첫째 자리로 맞춘다.
+  const delta = last && prev ? Math.round((last.complianceRate - prev.complianceRate) * 10) / 10 : null;
 
   if (!last && !counts?.openTotal && !counts?.fixed) {
     return (
@@ -47,7 +50,7 @@ const App = () => {
   }
 
   const donut = IMPACTS.map((i) => ({ impact: i.label, count: counts?.open[i.key] ?? 0 })).filter((d) => d.count > 0);
-  const trend = history.map((h) => ({ date: shortDate(h.finishedAt), rate: h.complianceRate, series: 'Compliance %' }));
+  const trend = history.map((h) => ({ date: shortDateTime(h.finishedAt), rate: h.complianceRate, series: 'Compliance %' }));
 
   return (
     <Stack space="space.200">
