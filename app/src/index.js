@@ -3,9 +3,27 @@ import { kvs } from '@forge/kvs';
 import {
   A11ychkError, createScan, deleteKey, getScan, hasKey, isMockMode, saveKey,
 } from './lib/a11ychk';
-import { closeFixedIssues, createIssues, getIssueViolation, listProjects } from './lib/jira';
+import { closeFixedIssues, createIssues, dashboardCounts, getIssueViolation, listProjects } from './lib/jira';
 
 const LATEST_SCAN = 'scan:latest';
+const HISTORY = 'scan:history';
+const HISTORY_MAX = 30;
+
+// 끝난 검사의 요약을 남겨 대시보드 추이에 쓴다. 같은 검사는 한 번만 넣는다.
+async function remember(scan) {
+  if (scan.status !== 'done' || !scan.summary) return;
+  const history = (await kvs.get(HISTORY)) ?? [];
+  if (history.some((h) => h.id === scan.id)) return;
+  history.push({
+    id: scan.id,
+    url: scan.url,
+    finishedAt: scan.finishedAt,
+    complianceRate: scan.summary.complianceRate,
+    violations: scan.summary.totalViolationNodes,
+    byImpact: scan.summary.byImpact,
+  });
+  await kvs.set(HISTORY, history.slice(-HISTORY_MAX));
+}
 const ADMIN_MODULES = new Set(['jira-admin-page', 'confluence-settings']);
 
 const errorPayload = (e) =>
@@ -31,7 +49,9 @@ async function startScan(url) {
 
 async function fetchScan(id) {
   try {
-    return { scan: await getScan(id) };
+    const scan = await getScan(id);
+    await remember(scan);
+    return { scan };
   } catch (e) {
     console.error('getScan failed', e.code ?? e.message);
     return errorPayload(e);
@@ -86,6 +106,17 @@ resolver.define('getIssueViolation', async ({ context }) => {
     return { violation: await getIssueViolation(key) };
   } catch (e) {
     return { error: { code: 'jira', message: e.message } };
+  }
+});
+
+resolver.define('getDashboard', async ({ context }) => {
+  const history = (await kvs.get(HISTORY)) ?? [];
+  const projectKey = context?.extension?.gadgetConfiguration?.projectKey;
+  try {
+    return { counts: await dashboardCounts(projectKey), history, demo: isMockMode() };
+  } catch (e) {
+    console.error('dashboard failed', e.status, e.message);
+    return { history, demo: isMockMode(), error: { code: 'jira', message: `Could not count issues: ${e.message}` } };
   }
 });
 

@@ -13,6 +13,15 @@ modules:
         function: resolver
       render: native
       title: a11ychk settings
+  jira:dashboardGadget:
+    - key: a11y-dashboard-gadget
+      title: Accessibility overview (a11ychk)
+      description: Compliance trend and open accessibility issues by impact.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: main-ui-kit/gadget
+      resolver:
+        function: resolver
+      render: native
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2
@@ -109,6 +118,7 @@ resources:
       entry-2: jira-issue-panel.jsx
       entry-3: confluence-global-page.jsx
       admin: admin-page.jsx
+      gadget: dashboard-gadget.jsx
 permissions:
   scopes:
     - storage:app

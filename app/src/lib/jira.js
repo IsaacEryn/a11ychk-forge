@@ -225,3 +225,23 @@ export async function closeFixedIssues({ projectKey, scan }) {
   }
   return { closed, stillFailing };
 }
+
+// ---------- 대시보드 집계 ----------
+async function count(jql) {
+  const data = await jira('POST', route`/rest/api/3/search/approximate-count`, { jql });
+  return data.count ?? 0;
+}
+
+// 프로젝트를 정하지 않으면 사이트 전체의 a11ychk 이슈를 센다.
+export async function dashboardCounts(projectKey) {
+  const scope = projectKey && /^[A-Z][A-Z0-9_]{0,49}$/.test(projectKey) ? `project = "${projectKey}" AND ` : '';
+  const base = `${scope}labels = "${BASE_LABEL}"`;
+  const impacts = ['critical', 'serious', 'moderate', 'minor'];
+  const open = await Promise.all(impacts.map((i) => count(`${base} AND labels = "a11y-${i}" AND statusCategory != Done`)));
+  const fixed = await count(`${base} AND statusCategory = Done`);
+  return {
+    open: Object.fromEntries(impacts.map((i, n) => [i, open[n]])),
+    openTotal: open.reduce((a, b) => a + b, 0),
+    fixed,
+  };
+}
