@@ -1,0 +1,189 @@
+{
+  "rules": {
+    "image-alt": {
+      "wcag": [
+        "1.1.1"
+      ],
+      "level": "A",
+      "kwcag": [
+        {
+          "slug": "alternative-text",
+          "number": 1,
+          "ksNo": "5.1.1",
+          "name": {
+            "ko": "적절한 대체 텍스트 제공",
+            "en": "Appropriate alternative text"
+          }
+        }
+      ],
+      "title": {
+        "ko": "이미지에 대체 텍스트가 없습니다",
+        "en": "Images must have alternative text"
+      },
+      "guide": {
+        "ko": "모든 `<img>` 요소에는 이미지의 의미를 전달하는 `alt` 속성이 필요합니다. 스크린 리더 사용자는 alt가 없으면 파일명을 듣거나 이미지의 존재조차 알 수 없습니다.\n\n```html\n<!-- 잘못된 예 -->\n<img src=\"chart.png\">\n\n<!-- 올바른 예: 의미 있는 이미지 -->\n<img src=\"chart.png\" alt=\"2026년 분기별 매출 그래프: 1분기 대비 4분기 32% 증가\">\n\n<!-- 올바른 예: 장식용 이미지는 빈 alt -->\n<img src=\"divider.png\" alt=\"\">\n```\n\n장식 목적의 이미지는 `alt=\"\"`(빈 값)로 지정해 스크린 리더가 건너뛰게 하세요. CSS background-image로 옮기는 것도 방법입니다.",
+        "en": "Every `<img>` needs an `alt` attribute conveying its meaning; use empty alt for decorative images."
+      }
+    },
+    "empty-heading": {
+      "wcag": [
+        "1.3.1"
+      ],
+      "level": "BP",
+      "kwcag": [
+        {
+          "slug": "page-frame-and-content-titles",
+          "number": 18,
+          "ksNo": "6.4.2",
+          "name": {
+            "ko": "제목 제공",
+            "en": "Page, frame, and content titles"
+          }
+        }
+      ],
+      "title": {
+        "ko": "제목 요소가 비어 있습니다",
+        "en": "Headings should not be empty"
+      },
+      "guide": {
+        "ko": "빈 제목은 스크린 리더의 제목 탐색을 방해합니다. 텍스트를 채우거나 요소를 제거하세요.",
+        "en": "Fill in heading text or remove the element."
+      }
+    },
+    "heading-order": {
+      "wcag": [],
+      "level": "BP",
+      "kwcag": [
+        {
+          "slug": "page-frame-and-content-titles",
+          "number": 18,
+          "ksNo": "6.4.2",
+          "name": {
+            "ko": "제목 제공",
+            "en": "Page, frame, and content titles"
+          }
+        },
+        {
+          "slug": "meaningful-sequence",
+          "number": 4,
+          "ksNo": "5.3.2",
+          "name": {
+            "ko": "콘텐츠의 선형구조",
+            "en": "Meaningful sequence"
+          }
+        }
+      ],
+      "title": {
+        "ko": "제목 레벨이 건너뛰어졌습니다",
+        "en": "Heading levels should only increase by one"
+      },
+      "guide": {
+        "ko": "h1 다음에 h3가 오는 식으로 레벨을 건너뛰면 스크린 리더 사용자가 문서 구조를 파악하기 어렵습니다. 제목은 계층 순서대로(h1→h2→h3) 사용하고, 크기는 CSS로 조정하세요.",
+        "en": "Do not skip heading levels; style size with CSS instead."
+      }
+    },
+    "link-name": {
+      "wcag": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "level": "A",
+      "kwcag": [
+        {
+          "slug": "meaningful-link-text",
+          "number": 19,
+          "ksNo": "6.4.3",
+          "name": {
+            "ko": "적절한 링크 텍스트",
+            "en": "Meaningful link text"
+          }
+        }
+      ],
+      "title": {
+        "ko": "링크에 인식 가능한 텍스트가 없습니다",
+        "en": "Links must have discernible text"
+      },
+      "guide": {
+        "ko": "아이콘만 있는 링크, 빈 링크는 스크린 리더가 \"링크\"라고만 읽습니다. 텍스트를 넣거나 `aria-label`을 제공하세요.\n\n```html\n<!-- 잘못된 예 -->\n<a href=\"/cart\"><svg>…</svg></a>\n<!-- 올바른 예 -->\n<a href=\"/cart\" aria-label=\"장바구니\"><svg aria-hidden=\"true\">…</svg></a>\n```",
+        "en": "Icon-only or empty links need text or aria-label."
+      }
+    },
+    "p-as-heading": {
+      "wcag": [
+        "1.3.1"
+      ],
+      "level": "A",
+      "kwcag": [
+        {
+          "slug": "meaningful-sequence",
+          "number": 4,
+          "ksNo": "5.3.2",
+          "name": {
+            "ko": "콘텐츠의 선형구조",
+            "en": "Meaningful sequence"
+          }
+        },
+        {
+          "slug": "page-frame-and-content-titles",
+          "number": 18,
+          "ksNo": "6.4.2",
+          "name": {
+            "ko": "제목 제공",
+            "en": "Page, frame, and content titles"
+          }
+        }
+      ],
+      "title": {
+        "ko": "굵은 p 요소를 제목처럼 사용하고 있습니다",
+        "en": "Styled p elements must not be used as headings"
+      },
+      "guide": {
+        "ko": "볼드·큰 글씨 `<p>`는 시각적으로만 제목입니다. 스크린 리더 사용자가 제목 단위로 탐색할 수 있도록 `<h2>`~`<h6>` 요소를 사용하세요.\n\n```html\n<!-- 잘못된 예 -->\n<p style=\"font-weight:bold;font-size:20px\">서비스 안내</p>\n<!-- 올바른 예 -->\n<h2>서비스 안내</h2>\n```",
+        "en": "Use real heading elements instead of styled paragraphs."
+      }
+    },
+    "page-has-heading-one": {
+      "wcag": [],
+      "level": "BP",
+      "kwcag": [
+        {
+          "slug": "page-frame-and-content-titles",
+          "number": 18,
+          "ksNo": "6.4.2",
+          "name": {
+            "ko": "제목 제공",
+            "en": "Page, frame, and content titles"
+          }
+        }
+      ],
+      "title": {
+        "ko": "페이지에 h1 제목이 없습니다",
+        "en": "Page should contain a level-one heading"
+      },
+      "guide": {
+        "ko": "h1은 페이지의 주제를 알려주는 최상위 제목입니다. 페이지마다 내용을 대표하는 h1을 하나 제공하세요.",
+        "en": "Provide one h1 that represents the page's main topic."
+      }
+    }
+  },
+  "kwcag": {
+    "table-structure": {
+      "slug": "table-structure",
+      "number": 3,
+      "ksNo": "5.3.1",
+      "name": {
+        "ko": "표의 구성",
+        "en": "Table structure"
+      }
+    },
+    "meaningful-link-text": {
+      "slug": "meaningful-link-text",
+      "number": 19,
+      "ksNo": "6.4.3",
+      "name": {
+        "ko": "적절한 링크 텍스트",
+        "en": "Meaningful link text"
+      }
+    }
+  }
+}

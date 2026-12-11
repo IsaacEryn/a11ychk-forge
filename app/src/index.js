@@ -3,6 +3,7 @@ import { kvs } from '@forge/kvs';
 import {
   A11ychkError, createScan, deleteKey, getScan, hasKey, isMockMode, saveKey,
 } from './lib/a11ychk';
+import { checkConfluencePage, pageIdFrom } from './lib/confluence';
 import { closeFixedIssues, createIssues, dashboardCounts, getIssueViolation, listProjects } from './lib/jira';
 
 const LATEST_SCAN = 'scan:latest';
@@ -120,6 +121,18 @@ resolver.define('getDashboard', async ({ context }) => {
   }
 });
 
+// 지금 보고 있는 Confluence 페이지(콘텐츠 동작에서 연 경우)나 주어진 페이지를 검사한다.
+resolver.define('checkPage', async ({ payload, context }) => {
+  const pageId = pageIdFrom(payload?.page ?? context?.extension?.content?.id);
+  if (!pageId) return { error: { code: 'noPage', message: 'Give a Confluence page link or page ID.' } };
+  try {
+    return { result: await checkConfluencePage(pageId) };
+  } catch (e) {
+    console.error('checkPage failed', e.status, e.message);
+    return { error: { code: 'confluence', message: e.message } };
+  }
+});
+
 // 키 저장·삭제는 Jira 관리자 화면(jira:adminPage)에서 부른 요청만 받는다.
 resolver.define('saveKey', async ({ payload, context }) => {
   if (!ADMIN_MODULES.has(context?.moduleKey)) return errorPayload(new A11ychkError(403, 'forbidden', 'Only site admins can change the key.'));
@@ -183,4 +196,22 @@ export async function mcpCreateIssues(payload) {
     skipped.length ? `Skipped ${skipped.length} already tracked: ${skipped.map((c) => c.key).join(', ')}.` : '',
     out.result.closed.length ? `Closed ${out.result.closed.length} issue(s) whose violation is gone: ${out.result.closed.join(', ')}.` : '',
   ].filter(Boolean).join('\n');
+}
+
+export async function mcpCheckConfluencePage(payload) {
+  const pageId = pageIdFrom(payload?.page);
+  if (!pageId) return 'Give a Confluence page link (…/pages/123456/…) or a numeric page ID.';
+  try {
+    const r = await checkConfluencePage(pageId, payload?.language === 'ko' ? 'ko' : 'en');
+    const lines = r.violations.slice(0, 25).map((v) =>
+      `- [${v.impact}] ${v.title} — ${v.selector}${v.wcag.length ? ` (WCAG ${v.wcag.join(', ')})` : ' (best practice)'}${v.kwcag.length ? ` (KWCAG ${v.kwcag.map((k) => k.number).join(', ')})` : ''}. Fix: ${v.help.split('\n')[0]}`);
+    return [
+      `Checked Confluence page "${r.title}" (${r.url}): ${r.summary.checkedElements} elements, ${r.summary.totalViolationNodes} problems.`,
+      ...lines,
+      r.violations.length > 25 ? `...and ${r.violations.length - 25} more.` : '',
+      r.violations.length ? '' : 'No document-level accessibility problems found. Contrast and keyboard behaviour are not checked here.',
+    ].filter(Boolean).join('\n');
+  } catch (e) {
+    return `Could not check the page: ${e.message}`;
+  }
 }

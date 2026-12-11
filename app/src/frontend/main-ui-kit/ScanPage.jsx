@@ -4,6 +4,7 @@ import {
   Lozenge, SectionMessage, Select, Spinner, Stack, Strong, Text, Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { PageCheck } from './PageCheck';
 
 const POLL_MS = 12_000;
 const IMPACT_APPEARANCE = { critical: 'removed', serious: 'moved', moderate: 'inprogress', minor: 'default' };
@@ -156,9 +157,16 @@ export const ScanPage = ({ product }) => {
       {product === 'Confluence' && <Heading as="h1">Accessibility (a11ychk)</Heading>}
       <Text>
         {product === 'Confluence'
-          ? 'Scan a web page against WCAG 2.2 AA and KWCAG 2.2, then share the results in Confluence.'
+          ? 'Check Confluence pages and public web pages against WCAG 2.2 AA and KWCAG 2.2.'
           : 'Scan a web page against WCAG 2.2 AA and KWCAG 2.2, then track each violation in Jira.'}
       </Text>
+      {product === 'Confluence' && (
+        <Stack space="space.150">
+          <Heading as="h2">Check a Confluence page</Heading>
+          <PageCheck />
+          <Heading as="h2">Scan a public web page</Heading>
+        </Stack>
+      )}
 
       {setup.demo && (
         <SectionMessage appearance="information" title="Demo mode">

@@ -38,6 +38,14 @@ modules:
       render: native
       title: Accessibility (a11ychk)
       route: a11ychk
+  confluence:contentAction:
+    - key: confluence-page-check
+      title: Check accessibility
+      resource: main-ui-kit/page-action
+      resolver:
+        function: resolver
+      render: native
+      viewportSize: xlarge
   confluence:globalSettings:
     - key: confluence-settings
       resource: main-ui-kit/admin
@@ -52,7 +60,26 @@ modules:
         - start-accessibility-scan
         - get-accessibility-scan
         - create-jira-issues-from-scan
+        - check-confluence-page
   action:
+    - key: check-confluence-page
+      name: Check Confluence page accessibility
+      function: mcp-check-page
+      actionVerb: GET
+      description: >
+        Checks a Confluence page for author-fixable accessibility problems (image alt text, headings,
+        bold-as-heading, table headers, link text) with WCAG/KWCAG criteria and fix guidance.
+      inputs:
+        page:
+          title: Page link or ID
+          type: string
+          required: true
+          description: Confluence page URL (containing /pages/<id>/) or the numeric page ID.
+        language:
+          title: Language
+          type: string
+          required: false
+          description: en (default) or ko for Korean titles and fix guidance.
     - key: start-accessibility-scan
       name: Start accessibility scan
       function: mcp-start-scan
@@ -110,6 +137,8 @@ modules:
       handler: index.mcpGetScan
     - key: mcp-create-issues
       handler: index.mcpCreateIssues
+    - key: mcp-check-page
+      handler: index.mcpCheckConfluencePage
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -119,11 +148,13 @@ resources:
       entry-3: confluence-global-page.jsx
       admin: admin-page.jsx
       gadget: dashboard-gadget.jsx
+      page-action: page-check-action.jsx
 permissions:
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
+    - read:page:confluence
   external:
     fetch:
       backend:
