@@ -1,19 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import ForgeReconciler, { Text } from '@forge/react';
-import { invoke } from '@forge/bridge';
 
-const App = () => {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    invoke('getText', { example: 'my-invoke-variable' }).then(setData);
-  }, []);
-  return (
-    <>
-      <Text>Hello world!</Text>
-      <Text>{data ? data : 'Loading...'}</Text>
-    </>
-  );
-};
+// 위반과 연결된 이슈면 위반 정보·재검사 상태를 보여 줄 자리(12/13~ 작업).
+const App = () => <Text>This issue is not linked to an accessibility violation yet.</Text>;
 
 ForgeReconciler.render(
   <React.StrictMode>

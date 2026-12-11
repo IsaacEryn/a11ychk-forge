@@ -6,11 +6,18 @@ modules:
         function: resolver
       render: native
       title: Accessibility (a11ychk)
+  jira:adminPage:
+    - key: jira-admin-page
+      resource: main-ui-kit/admin
+      resolver:
+        function: resolver
+      render: native
+      title: a11ychk settings
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2
       resolver:
-        function: resolver-2
+        function: resolver
       render: native
       title: Accessibility
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
@@ -22,11 +29,56 @@ modules:
       render: native
       title: Accessibility (a11ychk)
       route: a11ychk
+  confluence:globalSettings:
+    - key: confluence-settings
+      resource: main-ui-kit/admin
+      resolver:
+        function: resolver
+      render: native
+      title: a11ychk settings
+  rovo:mcp:
+    - key: a11ychk-mcp
+      name: a11ychk accessibility
+      tools:
+        - start-accessibility-scan
+        - get-accessibility-scan
+  action:
+    - key: start-accessibility-scan
+      name: Start accessibility scan
+      function: mcp-start-scan
+      actionVerb: CREATE
+      description: >
+        Starts an automated accessibility scan (WCAG 2.2 AA and Korean KWCAG
+        2.2) of one public web page on A11Y Check and returns a scan id. Results
+        take 1-4 minutes; fetch them with get-accessibility-scan.
+      inputs:
+        url:
+          title: Page URL
+          type: string
+          required: true
+          description: Full http or https address of the public web page to scan.
+    - key: get-accessibility-scan
+      name: Get accessibility scan results
+      function: mcp-get-scan
+      actionVerb: GET
+      description: >
+        Returns the status of an accessibility scan and, when done, the
+        compliance rate and the violations with impact, WCAG and KWCAG criteria,
+        CSS selector and a stable signature per violation.
+      inputs:
+        scanId:
+          title: Scan id
+          type: string
+          required: false
+          description: Scan id from start-accessibility-scan. Omit to use the most recent
+            scan on this site.
   function:
     - key: resolver
-      handler: jira-global-page.handler
-    - key: resolver-2
-      handler: jira-issue-panel.handler
+      handler: index.handler
+    - key: mcp-start-scan
+      handler: index.mcpStartScan
+    - key: mcp-get-scan
+      handler: index.mcpGetScan
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -34,7 +86,24 @@ resources:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
       entry-3: confluence-global-page.jsx
+      admin: admin-page.jsx
+permissions:
+  scopes:
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: https://www.a11ychk.com
 app:
+  rovo:
+    tag: a11ychk
+    description: Scan web pages for WCAG 2.2 and KWCAG 2.2 accessibility violations and track fixes.
+    keywords:
+      - accessibility
+      - wcag
+      - a11y
+      - kwcag
+      - scan
   runtime:
     name: nodejs24.x
     memoryMB: 256

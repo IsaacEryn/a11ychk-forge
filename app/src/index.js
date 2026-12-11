@@ -1,0 +1,103 @@
+import Resolver from '@forge/resolver';
+import { kvs } from '@forge/kvs';
+import {
+  A11ychkError, createScan, deleteKey, getScan, hasKey, isMockMode, saveKey,
+} from './lib/a11ychk';
+
+const LATEST_SCAN = 'scan:latest';
+const ADMIN_MODULES = new Set(['jira-admin-page', 'confluence-settings']);
+
+const errorPayload = (e) =>
+  e instanceof A11ychkError
+    ? { error: { code: e.code, message: e.message, scanId: e.scanId ?? null } }
+    : { error: { code: 'unexpected', message: 'Something went wrong. Try again in a moment.' } };
+
+async function startScan(url) {
+  try {
+    const scan = await createScan({ url });
+    await kvs.set(LATEST_SCAN, { id: scan.id, url, createdAt: new Date().toISOString() });
+    return { scan };
+  } catch (e) {
+    // 이미 진행 중인 검사가 있으면 그 검사를 이어서 보여 준다.
+    if (e instanceof A11ychkError && e.code === 'concurrent' && e.scanId) {
+      await kvs.set(LATEST_SCAN, { id: e.scanId, url, createdAt: new Date().toISOString() });
+      return { scan: { id: e.scanId, status: 'running' }, notice: 'concurrent' };
+    }
+    console.error('startScan failed', e.code ?? e.message);
+    return errorPayload(e);
+  }
+}
+
+async function fetchScan(id) {
+  try {
+    return { scan: await getScan(id) };
+  } catch (e) {
+    console.error('getScan failed', e.code ?? e.message);
+    return errorPayload(e);
+  }
+}
+
+// ---------- UI resolver ----------
+const resolver = new Resolver();
+
+resolver.define('getSetup', async () => ({
+  hasKey: await hasKey(),
+  demo: isMockMode(),
+  latest: (await kvs.get(LATEST_SCAN)) ?? null,
+}));
+
+resolver.define('startScan', async ({ payload }) => startScan(payload?.url));
+
+resolver.define('getScan', async ({ payload }) => fetchScan(payload?.id));
+
+// 키 저장·삭제는 Jira 관리자 화면(jira:adminPage)에서 부른 요청만 받는다.
+resolver.define('saveKey', async ({ payload, context }) => {
+  if (!ADMIN_MODULES.has(context?.moduleKey)) return errorPayload(new A11ychkError(403, 'forbidden', 'Only site admins can change the key.'));
+  try {
+    await saveKey(payload?.key);
+    return { ok: true };
+  } catch (e) {
+    return errorPayload(e);
+  }
+});
+
+resolver.define('deleteKey', async ({ context }) => {
+  if (!ADMIN_MODULES.has(context?.moduleKey)) return errorPayload(new A11ychkError(403, 'forbidden', 'Only site admins can change the key.'));
+  await deleteKey();
+  return { ok: true };
+});
+
+export const handler = resolver.getDefinitions();
+
+// ---------- Rovo / MCP tools (action 모듈) ----------
+// 반환 문자열은 에이전트가 읽는다. 짧고 사실만 담는다.
+
+export async function mcpStartScan(payload) {
+  const result = await startScan(payload?.url);
+  if (result.error) return `Could not start the scan: ${result.error.message} (code: ${result.error.code})`;
+  const prefix = result.notice === 'concurrent' ? 'Another scan was already running; tracking it instead. ' : '';
+  return `${prefix}Scan started. Scan id: ${result.scan.id}. Results are usually ready in 1-4 minutes; call get-accessibility-scan with this id.`;
+}
+
+export async function mcpGetScan(payload) {
+  let id = payload?.scanId;
+  if (!id) id = (await kvs.get(LATEST_SCAN))?.id;
+  if (!id) return 'No scan id was given and no scan has been run yet. Start one with start-accessibility-scan.';
+  const result = await fetchScan(id);
+  if (result.error) return `Could not get the scan: ${result.error.message} (code: ${result.error.code})`;
+  const s = result.scan;
+  if (s.status === 'queued' || s.status === 'running') return `Scan ${s.id} of ${s.url} is still ${s.status}. Check again in about 15 seconds.`;
+  if (s.status === 'failed') return `Scan ${s.id} of ${s.url} failed: ${s.error ?? 'unknown error'}.`;
+
+  const { summary, violations } = s;
+  const lines = violations.slice(0, 20).map((v) =>
+    `- [${v.impact}] ${v.title} (rule ${v.ruleId}; WCAG ${v.wcag.join(', ') || 'best practice'}${v.kwcag.length ? `; KWCAG ${v.kwcag.map((k) => `${k.number} ${k.name}`).join(', ')}` : ''}) at ${v.pageUrl} selector \`${v.selector}\` signature ${v.signature}`
+  );
+  return [
+    `${s.demo ? '[Demo data] ' : ''}Scan ${s.id} of ${s.url} is done. Compliance rate ${summary.complianceRate}%.`,
+    `${summary.totalViolationNodes} violating elements across ${summary.totalViolations} rules: critical ${summary.byImpact.critical}, serious ${summary.byImpact.serious}, moderate ${summary.byImpact.moderate}, minor ${summary.byImpact.minor}.`,
+    ...lines,
+    violations.length > 20 ? `...and ${violations.length - 20} more.` : '',
+    s.reportUrl ? `Full report: ${s.reportUrl}` : '',
+  ].filter(Boolean).join('\n');
+}
