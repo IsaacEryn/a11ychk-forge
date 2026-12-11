@@ -1,6 +1,7 @@
 // 실행: node scripts/run-test.mjs (esbuild로 묶어 node:test로 돌린다)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { checkAdf } from '../src/lib/adfCheck.js';
 
 const t = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
@@ -33,6 +34,43 @@ test('signatures are stable across runs', () => {
   const a = checkAdf(doc, { pageId: '1', pageUrl: 'u' }).violations.map((v) => v.signature);
   const b = checkAdf(doc, { pageId: '1', pageUrl: 'u' }).violations.map((v) => v.signature);
   assert.deepEqual(a, b);
+});
+
+test('image and link locations use heading context and keep their legacy signatures', () => {
+  const image = (attrs = {}) => ({ type: 'media', attrs: { type: 'file', ...attrs } });
+  const page = {
+    type: 'doc', version: 1, content: [
+      { type: 'mediaSingle', content: [image()] },
+      { type: 'heading', attrs: { level: 2 }, content: [t('Setup')] },
+      { type: 'mediaSingle', content: [image()] },
+      { type: 'mediaSingle', content: [image({ __fileName: ' diagram.png ' })] },
+      { type: 'mediaSingle', content: [image(), { type: 'caption', content: [t('Wiring diagram')] }] },
+      { type: 'paragraph', content: [t('click here', [{ type: 'link', attrs: { href: 'https://x.test' } }])] },
+    ],
+  };
+  const meta = { pageId: '1', pageUrl: 'u' };
+  const { violations } = checkAdf(page, meta);
+  assert.deepEqual(violations.map((v) => v.selector), [
+    'Image 1, before the first heading',
+    'Image 2, under "Setup"',
+    'Image "diagram.png", under "Setup"',
+    'Image "Wiring diagram", under "Setup"',
+    'Link "click here", under "Setup"',
+  ]);
+
+  const legacyKeys = [
+    'Image 1 (body/0/0)',
+    'Image 2 (body/2/0)',
+    'Image 3 (body/3/0)',
+    'Image 4 (body/4/0)',
+    'Link "click here" (body/5/0)',
+  ];
+  const signatures = violations.map((v) => v.signature);
+  assert.deepEqual(signatures, checkAdf(page, meta).violations.map((v) => v.signature));
+  assert.deepEqual(signatures, violations.map(({ ruleId }, i) => {
+    const hash = createHash('sha256').update(`${ruleId}|1|${legacyKeys[i]}`).digest('hex');
+    return `d1_${hash.slice(0, 32)}`;
+  }));
 });
 
 test('korean output uses korean titles', () => {

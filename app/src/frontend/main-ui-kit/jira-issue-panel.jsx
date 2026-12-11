@@ -34,6 +34,10 @@ const App = () => {
   }
   const v = state.violation;
   if (!v) return <Text>This issue is not linked to an accessibility violation.</Text>;
+  const lastSeenAt = typeof v.lastSeenAt === 'string' ? new Date(v.lastSeenAt) : null;
+  const lastChecked = lastSeenAt && Number.isFinite(lastSeenAt.getTime())
+    ? lastSeenAt.toISOString().slice(0, 16).replace('T', ' ')
+    : null;
 
   return (
     <Stack space="space.150">
@@ -56,7 +60,7 @@ const App = () => {
       ) : (
         <Text>Page: {String(v.pageUrl ?? '')}</Text>
       )}
-      <Text>Last checked {new Date(v.lastSeenAt).toLocaleString()}.</Text>
+      {lastChecked && <Text>Last checked {lastChecked} UTC</Text>}
     </Stack>
   );
 };

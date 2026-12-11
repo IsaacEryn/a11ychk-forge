@@ -65,13 +65,16 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
   const violations = [];
   let checked = 0;
   let lastHeading = 0;
+  let lastHeadingText = '';
   const counters = {};
 
-  const add = (ruleId, where, snippet, description) => {
+  const headingContext = () => lastHeadingText ? `under "${lastHeadingText}"` : 'before the first heading';
+
+  const add = (ruleId, key, snippet, description, selector = key) => {
     const rule = ruleOf(ruleId);
     counters[ruleId] = (counters[ruleId] ?? 0) + 1;
     violations.push({
-      signature: `d1_${createHash('sha256').update(`${ruleId}|${pageId}|${where}`).digest('hex').slice(0, 32)}`,
+      signature: `d1_${createHash('sha256').update(`${ruleId}|${pageId}|${key}`).digest('hex').slice(0, 32)}`,
       pageUrl,
       ruleId,
       impact: IMPACT[ruleId] ?? 'moderate',
@@ -83,12 +86,12 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
       description,
       help: rule.guide[lang] ?? rule.guide.en,
       helpUrl: catalog.rules[ruleId] ? `https://dequeuniversity.com/rules/axe/4.10/${ruleId}` : null,
-      selector: where,
+      selector,
       html: snippet,
     });
   };
 
-  const walk = (node, path) => {
+  const walk = (node, path, parent) => {
     if (!node || typeof node !== 'object') return;
     switch (node.type) {
       case 'heading': {
@@ -100,7 +103,10 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
         else if (lastHeading && level > lastHeading + 1) {
           add('heading-order', where, `<h${level}>${clip(text)}</h${level}>`, `Heading level jumps from ${lastHeading} to ${level}.`);
         }
-        if (text) lastHeading = level;
+        if (text) {
+          lastHeading = level;
+          lastHeadingText = text;
+        }
         break;
       }
       case 'media':
@@ -108,7 +114,13 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
         checked += 1;
         if (node.attrs?.type !== 'link' && !String(node.attrs?.alt ?? '').trim()) {
           counters.image = (counters.image ?? 0) + 1;
-          add('image-alt', `Image ${counters.image} (${path})`, `<img alt="" data-file="${clip(String(node.attrs?.id ?? ''), 36)}">`, 'The image has no alt text.');
+          const fileName = node.attrs?.__fileName;
+          const caption = parent?.type === 'mediaSingle'
+            ? textOf(parent.content?.find((child) => child.type === 'caption')).trim()
+            : '';
+          const name = (typeof fileName === 'string' ? fileName.trim() : '') || caption;
+          const image = name ? `Image "${name}"` : `Image ${counters.image}`;
+          add('image-alt', `Image ${counters.image} (${path})`, `<img alt="" data-file="${clip(String(node.attrs?.id ?? ''), 36)}">`, 'The image has no alt text.', `${image}, ${headingContext()}`);
         }
         break;
       }
@@ -135,10 +147,12 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
         if (link) {
           checked += 1;
           const text = (node.text ?? '').trim();
-          const where = `Link "${clip(text || '(no text)', 40)}" (${path})`;
-          if (!text) add('link-name', where, `<a href="${clip(String(link.attrs?.href ?? ''), 60)}"></a>`, 'The link has no text.');
+          const label = `Link "${clip(text || '(no text)', 40)}"`;
+          const where = `${label} (${path})`;
+          const selector = `${label}, ${headingContext()}`;
+          if (!text) add('link-name', where, `<a href="${clip(String(link.attrs?.href ?? ''), 60)}"></a>`, 'The link has no text.', selector);
           else if (GENERIC_LINK_TEXT.has(text.toLowerCase().replace(/[.!…>»]+$/, ''))) {
-            add('doc-generic-link-text', where, `<a href="${clip(String(link.attrs?.href ?? ''), 60)}">${clip(text)}</a>`, `"${text}" does not say where the link goes.`);
+            add('doc-generic-link-text', where, `<a href="${clip(String(link.attrs?.href ?? ''), 60)}">${clip(text)}</a>`, `"${text}" does not say where the link goes.`, selector);
           }
         }
         break;
@@ -146,7 +160,7 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
       default:
         break;
     }
-    (node.content ?? []).forEach((child, i) => walk(child, `${path}/${i}`));
+    (node.content ?? []).forEach((child, i) => walk(child, `${path}/${i}`, node));
   };
 
   walk(adf, 'body');
