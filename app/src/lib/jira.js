@@ -1,10 +1,28 @@
 // 위반을 Jira 이슈로 옮기는 부분. 모든 요청은 asUser()로 보내서, 누른 사람이 그 프로젝트에
 // 이슈를 만들 권한이 있을 때만 만들어지게 한다(Jira가 권한을 검사한다).
 import api, { route } from '@forge/api';
+import { createHash } from 'node:crypto';
 
 export const PROPERTY_KEY = 'a11ychk';
 export const BASE_LABEL = 'a11ychk';
 export const signatureLabel = (signature) => `a11ychk-${signature}`;
+
+const IMPACT_RANK = { critical: 0, serious: 1, moderate: 2, minor: 3 };
+const normalizeUrl = (url) => String(url).replace(/#.*$/, '').replace(/\/$/, '');
+
+// 요소마다 이슈를 만들면 한 페이지에서 수십 개가 생긴다. 페이지마다 규칙 하나에 이슈 하나로 묶는다.
+// 묶음 서명(g1_)은 규칙과 페이지로 만들어 재검사 때도 같다. 요소별 서명(v1_)은 목록에 남긴다.
+export function groupViolations(violations) {
+  const groups = new Map();
+  for (const v of violations) {
+    const id = `g1_${createHash('sha256').update(`${v.ruleId}|${normalizeUrl(v.pageUrl)}`).digest('hex').slice(0, 32)}`;
+    if (!groups.has(id)) groups.set(id, { ...v, signature: id, elements: [] });
+    const g = groups.get(id);
+    if (IMPACT_RANK[v.impact] < IMPACT_RANK[g.impact]) g.impact = v.impact;
+    g.elements.push({ selector: v.selector, html: v.html, signature: v.signature, description: v.description });
+  }
+  return [...groups.values()];
+}
 
 async function jira(method, path, body) {
   const res = await api.asUser().requestJira(path, {
@@ -79,12 +97,15 @@ function descriptionOf(v, scan) {
       para(text('Page: ', [{ type: 'strong' }]), link(v.pageUrl, v.pageUrl)),
       para(text('Impact: ', [{ type: 'strong' }]), text(`${v.impact} · level ${v.level}`)),
       para(text('Criteria: ', [{ type: 'strong' }]), text(criteria.join(' · '))),
-      heading('Element'),
-      para(text(v.selector, [{ type: 'code' }])),
-      // HTML 조각은 코드 블록의 글자로만 넣는다.
-      { type: 'codeBlock', attrs: { language: 'html' }, content: [text(v.html || '(no snippet)')] },
+      heading(`Failing elements (${v.elements.length})`),
+      // HTML 조각은 코드 블록의 글자로만 넣는다. 많으면 앞 15개만 넣고 나머지는 보고서로 보낸다.
+      ...v.elements.slice(0, 15).flatMap((el) => [
+        para(text(el.selector, [{ type: 'code' }])),
+        { type: 'codeBlock', attrs: { language: 'html' }, content: [text(el.html || '(no snippet)')] },
+      ]),
+      ...(v.elements.length > 15 ? [para(text(`…and ${v.elements.length - 15} more. See the full report.`))] : []),
       heading('What fails'),
-      { type: 'codeBlock', attrs: {}, content: [text(v.description || v.title)] },
+      { type: 'codeBlock', attrs: {}, content: [text(v.elements[0]?.description || v.title)] },
       heading('How to fix'),
       ...String(v.help || v.title).split(/\n{2,}/).map((block) => para(...inlineMarkdown(block.replace(/\n/g, ' ')))),
       ...(v.helpUrl ? [para(link('Rule documentation', v.helpUrl))] : []),
@@ -106,7 +127,7 @@ const pathOf = (url) => {
 export async function createIssues({ projectKey, scan, includeBestPractice = false }) {
   // JQL에 그대로 들어가므로 프로젝트 키 형식을 먼저 확인한다.
   if (!/^[A-Z][A-Z0-9_]{0,49}$/.test(String(projectKey))) throw new Error('Choose a project first.');
-  const violations = scan.violations.filter((v) => includeBestPractice || !v.bestPractice);
+  const violations = groupViolations(scan.violations.filter((v) => includeBestPractice || !v.bestPractice));
   if (!violations.length) return { created: [], skipped: [], total: 0 };
 
   const existing = await findExisting(projectKey, violations.map((v) => v.signature));
@@ -122,7 +143,7 @@ export async function createIssues({ projectKey, scan, includeBestPractice = fal
         fields: {
           project: { key: projectKey },
           issuetype: { id: issueType.id },
-          summary: `[a11y] ${v.title} (${pathOf(v.pageUrl)})`.slice(0, 250),
+          summary: `[a11y] ${v.title} (${pathOf(v.pageUrl)}${v.elements.length > 1 ? `, ${v.elements.length} elements` : ''})`.slice(0, 250),
           labels: [BASE_LABEL, signatureLabel(v.signature), `a11y-${v.impact}`],
           description: descriptionOf(v, scan),
         },
@@ -138,6 +159,7 @@ export async function createIssues({ projectKey, scan, includeBestPractice = fal
             kwcag: v.kwcag.map(({ number, ksNo, name, slug }) => ({ number, ksNo, name, slug })),
             pageUrl: v.pageUrl,
             selector: v.selector,
+            elementCount: v.elements.length,
             firstScanId: scan.id,
             lastSeenScanId: scan.id,
             lastSeenAt: scan.finishedAt ?? new Date().toISOString(),
@@ -149,7 +171,10 @@ export async function createIssues({ projectKey, scan, includeBestPractice = fal
     // 실패한 항목은 errors[].failedElementNumber로 오고, issues에는 성공한 것만 순서대로 온다.
     const failed = new Set((data.errors ?? []).map((e) => e.failedElementNumber));
     const okIndexes = chunk.map((_, n) => n).filter((n) => !failed.has(n));
-    data.issues?.forEach((issue, n) => created.push({ key: issue.key, signature: chunk[okIndexes[n]].signature }));
+    data.issues?.forEach((issue, n) => {
+      const g = chunk[okIndexes[n]];
+      created.push({ key: issue.key, signature: g.signature, elements: g.elements.map((e) => e.signature) });
+    });
     if (data.errors?.length) {
       console.error('bulk create partial failure', JSON.stringify(data.errors.map((e) => e.elementErrors?.errors ?? e)));
     }
@@ -157,7 +182,11 @@ export async function createIssues({ projectKey, scan, includeBestPractice = fal
 
   return {
     created,
-    skipped: [...existing.entries()].map(([signature, key]) => ({ signature, key })),
+    skipped: [...existing.entries()].map(([signature, key]) => ({
+      signature,
+      key,
+      elements: violations.find((g) => g.signature === signature)?.elements.map((e) => e.signature) ?? [],
+    })),
     total: violations.length,
   };
 }
@@ -188,7 +217,8 @@ const comment = (msg) => ({ body: { type: 'doc', version: 1, content: [para(text
 export async function closeFixedIssues({ projectKey, scan }) {
   if (!/^[A-Z][A-Z0-9_]{0,49}$/.test(String(projectKey))) throw new Error('Choose a project first.');
   const pages = new Set([normalizePage(scan.url), ...scan.violations.map((v) => normalizePage(v.pageUrl))]);
-  const current = new Set(scan.violations.map((v) => v.signature));
+  const groups = groupViolations(scan.violations);
+  const current = new Set(groups.map((g) => g.signature));
   const seenAt = scan.finishedAt ?? new Date().toISOString();
 
   const data = await jira('POST', route`/rest/api/3/search/jql`, {
@@ -206,7 +236,11 @@ export async function closeFixedIssues({ projectKey, scan }) {
     if (current.has(prop.signature)) {
       stillFailing.push(issue.key);
       await jira('PUT', route`/rest/api/3/issue/${issue.key}/properties/${PROPERTY_KEY}`, {
-        ...prop, lastSeenScanId: scan.id, lastSeenAt: seenAt, state: 'open',
+        ...prop,
+        lastSeenScanId: scan.id,
+        lastSeenAt: seenAt,
+        elementCount: groups.find((g) => g.signature === prop.signature)?.elements.length ?? prop.elementCount,
+        state: 'open',
       });
       continue;
     }
@@ -214,7 +248,7 @@ export async function closeFixedIssues({ projectKey, scan }) {
       ...prop, fixedScanId: scan.id, fixedAt: seenAt, state: 'resolved',
     });
     await jira('POST', route`/rest/api/3/issue/${issue.key}/comment`, comment(
-      `a11ychk re-scanned ${prop.pageUrl} on ${seenAt.slice(0, 16).replace('T', ' ')} UTC and no longer found this violation (${prop.ruleId} at ${prop.selector}).`
+      `a11ychk re-scanned ${prop.pageUrl} on ${seenAt.slice(0, 16).replace('T', ' ')} UTC and no longer found any ${prop.ruleId} violation on this page.`
     ));
     const t = await doneTransition(issue.key);
     if (t) {

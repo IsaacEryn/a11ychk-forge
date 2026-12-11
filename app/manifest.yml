@@ -87,7 +87,7 @@ modules:
       function: mcp-create-issues
       actionVerb: CREATE
       description: >
-        Syncs a finished accessibility scan to a Jira project: creates one issue per new violation
+        Syncs a finished accessibility scan to a Jira project: creates one issue per failing rule per page
         (skipping ones already tracked, and best-practice advisories) and closes open issues whose
         violation no longer appears on the scanned page, with a comment.
       inputs:

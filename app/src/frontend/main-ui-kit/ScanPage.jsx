@@ -107,7 +107,10 @@ export const ScanPage = ({ product }) => {
       return;
     }
     const map = { ...tracked };
-    [...res.result.created, ...res.result.skipped].forEach((c) => { map[c.signature] = c.key; });
+    // 이슈는 페이지·규칙 묶음 단위라, 묶음에 든 요소마다 같은 이슈 키를 붙인다.
+    [...res.result.created, ...res.result.skipped].forEach((c) => {
+      (c.elements ?? []).forEach((sig) => { map[sig] = c.key; });
+    });
     setTracked(map);
     setFiled(res.result);
   };
@@ -247,7 +250,7 @@ export const ScanPage = ({ product }) => {
               {projectError ? (
                 <ErrorMessage>{projectError}</ErrorMessage>
               ) : (
-                <HelperMessage>Creates one issue per new violation and closes issues whose violation is gone from this scan.</HelperMessage>
+                <HelperMessage>One issue per rule on each page, listing every failing element. Issues whose rule no longer fails on the page are closed.</HelperMessage>
               )}
             </Box>
           )}

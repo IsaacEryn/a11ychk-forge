@@ -178,7 +178,7 @@ export async function mcpCreateIssues(payload) {
   if (out.error) return `Could not create issues: ${out.error.message}`;
   const { created, skipped, total } = out.result;
   return [
-    `${total} violations considered (best-practice advisories excluded).`,
+    `${total} rule/page groups considered (best-practice advisories excluded).`,
     `Created ${created.length} issue(s)${created.length ? `: ${created.map((c) => c.key).join(', ')}` : ''}.`,
     skipped.length ? `Skipped ${skipped.length} already tracked: ${skipped.map((c) => c.key).join(', ')}.` : '',
     out.result.closed.length ? `Closed ${out.result.closed.length} issue(s) whose violation is gone: ${out.result.closed.join(', ')}.` : '',

@@ -48,7 +48,9 @@ const App = () => {
         <Strong>Criteria:</Strong> {v.wcag.length ? `WCAG ${v.wcag.join(', ')}` : 'Best practice'}
         {v.kwcag.length ? ` · ${v.kwcag.map((k) => `KWCAG ${k.number} ${k.name}`).join(', ')}` : ''}
       </Text>
-      <Text><Strong>Element:</Strong> {v.selector}</Text>
+      <Text>
+        <Strong>Elements:</Strong> {v.elementCount > 1 ? `${v.elementCount} failing (first: ${v.selector})` : v.selector}
+      </Text>
       {safeUrl(v.pageUrl) ? (
         <Link href={safeUrl(v.pageUrl)} openNewTab>Open the page</Link>
       ) : (
