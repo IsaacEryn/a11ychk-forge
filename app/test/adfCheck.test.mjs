@@ -73,6 +73,33 @@ test('image and link locations use heading context and keep their legacy signatu
   }));
 });
 
+test('table locations use heading context and keep their legacy signatures', () => {
+  const table = {
+    type: 'table', content: [{
+      type: 'tableRow', content: [{
+        type: 'tableCell', content: [{ type: 'paragraph', content: [t('Example')] }],
+      }],
+    }],
+  };
+  const page = {
+    type: 'doc', version: 1, content: [
+      table,
+      { type: 'heading', attrs: { level: 2 }, content: [t('Setup')] },
+      table,
+    ],
+  };
+  const { violations } = checkAdf(page, { pageId: '1', pageUrl: 'u' });
+  assert.deepEqual(violations.map((v) => v.selector), [
+    'Table 1, before the first heading',
+    'Table 2, under "Setup"',
+  ]);
+  const legacyKeys = ['Table 1 (body/0)', 'Table 2 (body/2)'];
+  assert.deepEqual(violations.map((v) => v.signature), legacyKeys.map((key) => {
+    const hash = createHash('sha256').update(`doc-table-header|1|${key}`).digest('hex');
+    return `d1_${hash.slice(0, 32)}`;
+  }));
+});
+
 test('korean output uses korean titles', () => {
   const { violations } = checkAdf(doc, { pageId: '1', pageUrl: 'u', lang: 'ko' });
   assert.match(violations.find((v) => v.ruleId === 'image-alt').title, /대체 텍스트/);

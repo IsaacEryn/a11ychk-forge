@@ -139,7 +139,10 @@ export function checkAdf(adf, { pageId, pageUrl, lang = 'en' }) {
         const rows = node.content ?? [];
         const hasHeader = rows.some((r) => (r.content ?? []).some((c) => c.type === 'tableHeader'));
         counters.table = (counters.table ?? 0) + 1;
-        if (!hasHeader) add('doc-table-header', `Table ${counters.table} (${path})`, `<table> ${rows.length} rows, no header cells`, 'The table has no header row or header column.');
+        if (!hasHeader) {
+          const table = `Table ${counters.table}`;
+          add('doc-table-header', `${table} (${path})`, `<table> ${rows.length} rows, no header cells`, 'The table has no header row or header column.', `${table}, ${headingContext()}`);
+        }
         break;
       }
       case 'text': {

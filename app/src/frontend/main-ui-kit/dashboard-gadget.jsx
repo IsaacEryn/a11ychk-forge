@@ -4,14 +4,15 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-// 영향도 순서와 이름. 차트 색은 UI Kit 차트 기본 팔레트를 쓰고, 같은 숫자를 글로도 보여 준다
+// 영향도 순서, 이름, 차트 색을 지정하고 같은 숫자를 글로도 보여 준다
 // (차트만으로는 화면 낭독기 사용자가 값을 읽기 어렵다).
 const IMPACTS = [
-  { key: 'critical', label: 'Critical' },
-  { key: 'serious', label: 'Serious' },
-  { key: 'moderate', label: 'Moderate' },
-  { key: 'minor', label: 'Minor' },
+  { key: 'critical', label: 'Critical', color: '#C9372C' },
+  { key: 'serious', label: 'Serious', color: '#D97008' },
+  { key: 'moderate', label: 'Moderate', color: '#B38600' },
+  { key: 'minor', label: 'Minor', color: '#626F86' },
 ];
+const IMPACT_PALETTE = IMPACTS.map(({ label, color }) => ({ key: label, value: color }));
 
 const shortDate = (iso) => (iso ? iso.slice(5, 10).replace('-', '/') : '');
 
@@ -81,6 +82,7 @@ const App = () => {
             <DonutChart
               data={donut}
               colorAccessor="impact"
+              colorPalette={IMPACT_PALETTE}
               labelAccessor="impact"
               valueAccessor="count"
               height={220}
