@@ -106,8 +106,12 @@ export const ScanPage = ({ product }) => {
 
   return (
     <Stack space="space.300">
+      {/* Jira 전체 페이지는 모듈 제목을 머리글로 그려 주지만 Confluence는 그리지 않는다. */}
+      {product === 'Confluence' && <Heading as="h1">Accessibility (a11ychk)</Heading>}
       <Text>
-        Scan a web page against WCAG 2.2 AA and KWCAG 2.2, then track each violation in {product}.
+        {product === 'Confluence'
+          ? 'Scan a web page against WCAG 2.2 AA and KWCAG 2.2, then share the results in Confluence.'
+          : 'Scan a web page against WCAG 2.2 AA and KWCAG 2.2, then track each violation in Jira.'}
       </Text>
 
       {setup.demo && (
