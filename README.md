@@ -94,6 +94,6 @@ Declared in `app/manifest.yml` under `rovo:mcp` (`key: a11ychk-mcp`, `name: a11y
 - **User-scoped access**: All Jira and Confluence REST API calls use `api.asUser()`, enforcing each user's existing project, issue, space, and page permissions.
 - **Secret storage**: The A11Y Check integration key is stored via Forge KVS encrypted secrets (`kvs.setSecret`) and can only be saved or removed from the site admin settings modules (`jira-admin-page`, `confluence-settings`).
 
-## Engine Licence
+## Licence
 
-Rule titles, WCAG 2.2 AA and KWCAG 2.2 criteria mappings, and fix guidance used by the in-Forge Confluence document checker (`app/src/generated/catalog.json`) are generated from the A11Y Check core rule catalog (`packages/core`), which is licensed under the **Apache License 2.0** (`Apache-2.0`).
+This app is licensed under the **Apache License 2.0** (`Apache-2.0`); see [LICENSE](LICENSE). Rule titles, WCAG 2.2 AA and KWCAG 2.2 criteria mappings, and fix guidance used by the in-Forge Confluence document checker (`app/src/generated/catalog.json`) are generated from the Apache-2.0 A11Y Check core package (`packages/core`).

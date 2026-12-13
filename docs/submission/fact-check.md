@@ -38,7 +38,7 @@ Internal verification map linking every claimed feature, module, MCP tool, UI la
 - `ScanPage.jsx:243-275`: Jira project picker `Project for new issues`, button `Sync to Jira`, banner `Jira is up to date`.
 - `jira.js:207-263`: auto-close on rescan updates `a11ychk` property to `state: 'resolved'`, posts UTC verification comment, and transitions via `statusCategory.key === 'done'`.
 - `jira-issue-panel.jsx:42-65`: displays impact lozenge, `Still failing` / `Fixed in last scan`, `Rule`, `Criteria`, `Elements`, `Open the page`, and `Last checked ... UTC`.
-- **Internal code issue to fix before recording/submission**: `app/src/lib/jira.js:69` (`findExisting`) checks `l.startsWith('a11ychk-v')`, whereas `groupViolations` (line 18) generates `g1_` signatures (labels `a11ychk-g1_...`). Deduplication on re-sync will not skip existing `g1_` issues until line 69 matches `a11ychk-g` (or `a11ychk-v` and `a11ychk-g`).
+- **Fixed in commit `3885c3a`**: The earlier `app/src/lib/jira.js:69` (`findExisting`) prefix mismatch (`a11ychk-v` vs `g1_`) was fixed so `findExisting` now matches exact signature labels, with unit test coverage in `app/test/jira.test.mjs`.
 
 ## Confluence Static ADF Check (`app/src/lib/confluence.js`, `app/src/lib/adfCheck.js`, `catalog.json`, `PageCheck.jsx`, `page-check-action.jsx`)
 
