@@ -61,8 +61,17 @@ Internal verification map linking every claimed feature, module, MCP tool, UI la
 - `report.js:8,148-227,283-311`: builds ADF report with H2/H3 headings, metadata paragraph, `Summary` table (`Impact`, `Issues`), `Findings` table (`Rule`, `Impact`, `Pages/elements affected`, `How to fix`) using `tableHeader` cells; filters links to `http(s)` and `reportUrl` to `https://www.a11ychk.com`; publishes via `POST /wiki/api/v2/pages` (`api.asUser()`) with 5 attempts total on title conflict (original title, then `(2)` through `(5)`).
 - `app/test/report.test.mjs:174-217`: unit test verifies `reportAdf` output passes `checkAdf` with zero violations.
 
+## Lead Verification (2026-12-14)
+
+Verified by the lead on 2026-12-14:
+
+- **External MCP enablement**: `admin.atlassian.com` → **Apps → Sites → `<site>` → Connected apps → a11ychk-for-jira** (the Jira entry) → **View app details** → at the bottom, under **TOOLS**, enable **Expose tools to MCP-compatible apps** (single switch for the whole app, not per tool).
+- **Pre-connection consent**: User opens **Apps → Accessibility (a11ychk)** once in Jira before connecting remotely so consent is recorded.
+- **MCP client connection**: HTTP transport + OAuth against `https://mcp.atlassian.com/forge/<APP_ID>` (example: `<client> mcp add a11ychk --url https://mcp.atlassian.com/forge/<APP_ID>` then log in; choose the site and accept). An empty site list means the signed-in account is not on a site where the app is installed with tools enabled.
+- **Tool name suffix**: Tool names may carry an environment suffix in the client (for example, `_development` on development installs).
+- **Verified MCP flow**: `start-accessibility-scan` → `get-accessibility-scan` (polled until finished) → `create-jira-issues-from-scan` created 4 Jira issues; after the demo page was fixed, a new scan + `create-jira-issues-from-scan` reported `"Closed 4 issue(s) whose violation is gone"`. `check-confluence-page` also works via MCP.
+- **Rescan demo page**: `https://www.a11ychk.com/en/demo/forge` creates a personal demo URL (`https://www.a11ychk.com/en/demo/forge/<slot>`, scan exact URL including `/en/` and no trailing slash) and opens its control page. Contains 4 deliberate violations (`image-alt`, `label`, `color-contrast`, `link-name`). **Apply fixes** fixes the page so rescan + Sync to Jira closes all 4 issues; **Reset** returns it to the broken state; the fixed state expires after 24 hours.
+
 ## Open `TODO(verify)` Items Kept in Public Drafts
 
-1. MCP client connection steps on a clean judge site (`README.md`, `devpost.md`, `video-script.md`).
-2. Whether a separate judge A11Y Check integration key will be supplied in Devpost testing credentials (`README.md`).
-3. Public rescan test page URL and live update procedure (`README.md`, `video-script.md`).
+1. Whether a separate judge A11Y Check integration key will be supplied in Devpost testing credentials (`README.md`).

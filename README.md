@@ -55,6 +55,19 @@ Confluence document checks work immediately with no key. To scan public web page
 1. In Jira, go to **Dashboards** and create a new dashboard or edit an existing one.
 2. Click **Add gadget**, search for **Accessibility overview (a11ychk)**, and click **Add**.
 
+### 5. Connect an external MCP client (optional)
+
+1. As a site admin, go to `admin.atlassian.com` → **Apps → Sites → `<site>` → Connected apps → a11ychk-for-jira** (the Jira entry) → **View app details**. At the bottom, under **TOOLS**, enable **Expose tools to MCP-compatible apps** (this single switch applies to the whole app, not per tool).
+2. Open the app once in Jira (**Apps → Accessibility (a11ychk)**) so your Atlassian account has consented to the app.
+3. Add the server URL `https://mcp.atlassian.com/forge/<APP_ID>` to an MCP client that supports HTTP transport and OAuth. For example, in a terminal coding agent:
+
+   ```sh
+   <client> mcp add a11ychk --url https://mcp.atlassian.com/forge/<APP_ID>
+   ```
+
+   Then log in. On the Atlassian consent screen, choose the site and accept. If the site list is empty, you are signed in with an account that is not on a site where the app is installed with tools enabled.
+4. Note that tool names may carry an environment suffix in the client (for example, `_development` on development installs).
+
 ## How Judges Can Try It
 
 1. **Install** the app onto a Jira Cloud site (with Confluence on the same site to test Confluence features) using `<INSTALL_LINK>`.
@@ -64,16 +77,19 @@ Confluence document checks work immediately with no key. To scan public web page
    - Review the findings table (**Impact**, **Problem**, **Where**, **How to fix**), then choose a **Confluence space** and click **Publish report**.
 3. **Test web scanning, Jira tracking, dashboard, and reporting**:
    - Add an A11Y Check integration key on **a11ychk settings** (create one at `https://www.a11ychk.com/en/mypage/integrations`; `TODO(verify)`: confirm whether a judge integration key will be supplied separately in Devpost testing credentials).
-   - Open **Apps → Accessibility (a11ychk)** in Jira, enter a public web page URL in **Page URL**, and click **Scan URL**.
-   - Once finished (1–4 minutes), choose a Jira project under **Project for new issues** and click **Sync to Jira**.
+   - Open `https://www.a11ychk.com/en/demo/forge` to generate a personal demo URL (`https://www.a11ychk.com/en/demo/forge/<slot>`) and open its control page. The demo page contains 4 deliberate violations (`image-alt`, `label`, `color-contrast`, `link-name`).
+   - Open **Apps → Accessibility (a11ychk)** in Jira, enter that exact demo URL (including `/en/` and no trailing slash) in **Page URL**, and click **Scan URL**.
+   - Once finished (1–4 minutes), choose a Jira project under **Project for new issues** and click **Sync to Jira** to create 4 Jira issues.
    - Open a created Jira issue to view the ADF description and the **Accessibility** issue panel.
    - Add the **Accessibility overview (a11ychk)** gadget to a Jira dashboard (**Dashboards → create/edit → Add gadget**) to view open issue counts and compliance trend.
    - If Confluence is on the same site, pick a **Confluence space** under **Publish report to Confluence**, click **Publish report**, and open **Open the published Confluence report**.
 4. **Test auto-close on rescan**:
-   - Fix one reported violation on a public test page (`TODO(verify)`: add the public rescan test page details once prepared), run **Scan URL** again, and click **Sync to Jira** for the same project. The resolved Jira issue receives a verification comment, its **Accessibility** panel switches to `Fixed in last scan`, and it transitions to `Done`.
+   - On the demo control page (`https://www.a11ychk.com/en/demo/forge`), press **Apply fixes**.
+   - Scan the exact same demo URL (`https://www.a11ychk.com/en/demo/forge/<slot>`) again and click **Sync to Jira** for the same project. All 4 Jira issues receive verification comments, their **Accessibility** panels switch to `Fixed in last scan`, and they transition to `Done`.
+   - Press **Reset** on the control page to return the demo page to the broken state. The fixed state expires automatically after 24 hours.
 5. **Test MCP tools**:
-   - Connect an MCP client to your Atlassian site's MCP server (`TODO(verify)`: add exact MCP client connection steps for judge sites using `rovo:mcp` module `a11ychk-mcp`).
-   - Run `check-confluence-page`, `start-accessibility-scan`, `get-accessibility-scan`, `create-jira-issues-from-scan`, and `publish-confluence-report`.
+   - Complete **Connect an external MCP client** above (enable **Expose tools to MCP-compatible apps**, open **Apps → Accessibility (a11ychk)** once in Jira, then add `https://mcp.atlassian.com/forge/<APP_ID>` and complete OAuth sign-in).
+   - Run `start-accessibility-scan` on the demo URL, poll `get-accessibility-scan` until finished, and call `create-jira-issues-from-scan` to create 4 issues. After pressing **Apply fixes** on the demo control page, run a new scan and `create-jira-issues-from-scan` to see `Closed 4 issue(s) whose violation is gone`. You can also test `check-confluence-page` and `publish-confluence-report` via MCP.
 
 ## MCP Tools Available
 

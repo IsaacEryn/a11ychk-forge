@@ -26,7 +26,9 @@ The app declares a `rovo:mcp` module (`a11ychk-mcp`, named **a11ychk accessibili
 4. `check-confluence-page`: runs the in-Forge static ADF check on a Confluence page link or ID, with English (`en`, default) or Korean (`ko`) titles and fix guidance.
 5. `publish-confluence-report`: publishes a finished web scan as a Confluence report page in a target space key.
 
-With these tools exposed via Atlassian MCP, an MCP-capable coding agent in a terminal can read scan findings (`get-accessibility-scan`), edit the page source for a failing CSS selector, trigger a rescan (`start-accessibility-scan` and `get-accessibility-scan`), sync Jira so resolved issues close (`create-jira-issues-from-scan`), check Confluence pages (`check-confluence-page`), and publish a report (`publish-confluence-report`). (`TODO(verify)`: add exact MCP client steps once verified on a clean judge site.)
+To connect an external MCP client (supporting HTTP transport and OAuth), a site admin enables **Expose tools to MCP-compatible apps** under **TOOLS** at `admin.atlassian.com` → **Apps → Sites → `<site>` → Connected apps → a11ychk-for-jira → View app details** (one switch for the whole app), and the user opens **Apps → Accessibility (a11ychk)** once in Jira to grant consent. The client connects to `https://mcp.atlassian.com/forge/<APP_ID>` (for example, `<client> mcp add a11ychk --url https://mcp.atlassian.com/forge/<APP_ID>`) and completes OAuth sign-in, selecting the target site (tool names may carry an environment suffix such as `_development` on development installs).
+
+In our verification against the live demo page (`https://www.a11ychk.com/en/demo/forge`, which has 4 deliberate violations: `image-alt`, `label`, `color-contrast`, `link-name`), running `start-accessibility-scan`, polling `get-accessibility-scan`, and calling `create-jira-issues-from-scan` over MCP created 4 Jira issues. After applying fixes on the demo page, running a new scan and calling `create-jira-issues-from-scan` reported `"Closed 4 issue(s) whose violation is gone"`. `check-confluence-page` also runs over MCP.
 
 ## How we built it
 
@@ -47,7 +49,7 @@ With these tools exposed via Atlassian MCP, an MCP-capable coding agent in a ter
 ## Accomplishments
 
 - Shipped one Forge app spanning Jira and Confluence with 7 native UI Kit modules and 5 `rovo:mcp` tools.
-- Connected web scanning, grouped Jira issue creation, MCP-driven code fixes, rescan verification, automatic `Done` transitions with comments, dashboard trend charts, and Confluence report generation in one codebase.
+- Connected web scanning, grouped Jira issue creation, MCP-driven scanning and Jira sync, rescan verification, automatic `Done` transitions with comments, dashboard trend charts, and Confluence report generation in one codebase.
 - Built in-Forge Confluence page checking covering 7 author-fixable rules mapped to WCAG 2.2 AA and KWCAG 2.2, with an English UI and optional Korean titles and fix guidance via the `check-confluence-page` MCP tool's `language` parameter.
 - Built Confluence reports with H2/H3 heading structure and table header cells, verified by unit tests (`app/test/report.test.mjs`) to pass the app's own `checkAdf` document checks with zero violations.
 - Restricted external egress to `https://www.a11ychk.com`, sending only the scan URL, integration key header, and language parameter for web scans while keeping Atlassian user data and Confluence content inside Atlassian.
