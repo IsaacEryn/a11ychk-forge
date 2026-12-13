@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 export const PROPERTY_KEY = 'a11ychk';
 export const BASE_LABEL = 'a11ychk';
-export const signatureLabel = (signature) => `a11ychk-${signature}`;
+export const signatureLabel = (signature) => `${BASE_LABEL}-${signature}`;
 
 const IMPACT_RANK = { critical: 0, serious: 1, moderate: 2, minor: 3 };
 const normalizeUrl = (url) => String(url).replace(/#.*$/, '').replace(/\/$/, '');
@@ -59,16 +59,24 @@ async function findExisting(projectKey, signatures) {
   const found = new Map();
   for (let i = 0; i < signatures.length; i += 50) {
     const chunk = signatures.slice(i, i + 50);
-    const labels = chunk.map((s) => `"${signatureLabel(s)}"`).join(', ');
-    const data = await jira('POST', route`/rest/api/3/search/jql`, {
-      jql: `project = "${projectKey}" AND labels in (${labels})`,
-      fields: ['labels', 'status'],
-      maxResults: 100,
-    });
-    for (const issue of data.issues ?? []) {
-      const label = issue.fields.labels.find((l) => l.startsWith('a11ychk-v'));
-      if (label) found.set(label.slice('a11ychk-'.length), issue.key);
-    }
+    const signaturesByLabel = new Map(chunk.map((signature) => [signatureLabel(signature), signature]));
+    const labels = [...signaturesByLabel.keys()].map((label) => `"${label}"`).join(', ');
+    let nextPageToken;
+    do {
+      const data = await jira('POST', route`/rest/api/3/search/jql`, {
+        jql: `project = "${projectKey}" AND labels in (${labels})`,
+        fields: ['labels'],
+        maxResults: 100,
+        nextPageToken,
+      });
+      for (const issue of data.issues ?? []) {
+        for (const label of issue.fields.labels) {
+          const signature = signaturesByLabel.get(label);
+          if (signature !== undefined && !found.has(signature)) found.set(signature, issue.key);
+        }
+      }
+      nextPageToken = data.nextPageToken;
+    } while (nextPageToken);
   }
   return found;
 }
