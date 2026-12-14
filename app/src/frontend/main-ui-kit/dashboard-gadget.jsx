@@ -1,18 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, DonutChart, EmptyState, Heading, Inline, LineChart, Link, SectionMessage, Spinner, Stack, Strong, Text,
+  Box, EmptyState, Heading, HorizontalBarChart, Inline, LineChart, Link, SectionMessage, Spinner, Stack, Strong, Text,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-// 영향도 순서, 이름, 차트 색을 지정하고 같은 숫자를 글로도 보여 준다
+// 영향도 순서와 이름을 정하고 같은 숫자를 글로도 보여 준다
 // (차트만으로는 화면 낭독기 사용자가 값을 읽기 어렵다).
 const IMPACTS = [
-  { key: 'critical', label: 'Critical', color: '#C9372C' },
-  { key: 'serious', label: 'Serious', color: '#D97008' },
-  { key: 'moderate', label: 'Moderate', color: '#B38600' },
-  { key: 'minor', label: 'Minor', color: '#626F86' },
+  { key: 'critical', label: 'Critical' },
+  { key: 'serious', label: 'Serious' },
+  { key: 'moderate', label: 'Moderate' },
+  { key: 'minor', label: 'Minor' },
 ];
-const IMPACT_PALETTE = IMPACTS.map(({ label, color }) => ({ key: label, value: color }));
 
 const shortDate = (iso) => (iso ? iso.slice(5, 10).replace('-', '/') : '');
 // 같은 날 검사가 여러 번이면 x축이 겹치므로 차트에는 시각(UTC)까지 붙인다.
@@ -49,7 +48,10 @@ const App = () => {
     );
   }
 
-  const donut = IMPACTS.map((i) => ({ impact: i.label, count: counts?.open[i.key] ?? 0 })).filter((d) => d.count > 0);
+  // 도넛은 가운데 합계와 범례 순서를 정할 수 없어 가로 막대로 바꿨다.
+  // 0인 영향도도 남겨 두어 막대 순서가 늘 같게 한다. 이 차트는 첫 항목을 맨 아래에 그리므로
+  // 뒤집어 넣어야 Critical이 맨 위에 온다. 색으로 묶으면 막대가 가늘어지므로 한 색으로 둔다.
+  const bars = IMPACTS.map((i) => ({ impact: i.label, count: counts?.open[i.key] ?? 0 })).reverse();
   const trend = history.map((h) => ({ date: shortDateTime(h.finishedAt), rate: h.complianceRate, series: 'Compliance %' }));
 
   return (
@@ -81,15 +83,12 @@ const App = () => {
           <Text>
             {IMPACTS.map((i) => `${i.label} ${counts.open[i.key]}`).join(' · ')}
           </Text>
-          {donut.length > 0 && (
-            <DonutChart
-              data={donut}
-              colorAccessor="impact"
-              colorPalette={IMPACT_PALETTE}
-              labelAccessor="impact"
-              valueAccessor="count"
-              height={220}
-              showMarkLabels
+          {counts.openTotal > 0 && (
+            <HorizontalBarChart
+              data={bars}
+              xAccessor="impact"
+              yAccessor="count"
+              height={200}
               hideMenu
             />
           )}
