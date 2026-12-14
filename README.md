@@ -76,10 +76,10 @@ Confluence document checks work immediately with no key. To scan public web page
    - Open the page `...` menu and choose **Check accessibility**.
    - Review the findings table (**Impact**, **Problem**, **Where**, **How to fix**), then choose a **Confluence space** and click **Publish report**.
 3. **Test web scanning, Jira tracking, dashboard, and reporting**:
-   - Add an A11Y Check integration key on **a11ychk settings** (create one at `https://www.a11ychk.com/en/mypage/integrations`; `TODO(verify)`: confirm whether a judge integration key will be supplied separately in Devpost testing credentials).
+   - Add an A11Y Check integration key on **a11ychk settings**. A judge key is provided in the Devpost testing instructions, or you can create your own at `https://www.a11ychk.com/en/mypage/integrations`.
    - Open `https://www.a11ychk.com/en/demo/forge` to generate a personal demo URL (`https://www.a11ychk.com/en/demo/forge/<slot>`) and open its control page. The demo page contains 4 deliberate violations (`image-alt`, `label`, `color-contrast`, `link-name`).
    - Open **Apps → Accessibility (a11ychk)** in Jira, enter that exact demo URL (including `/en/` and no trailing slash) in **Page URL**, and click **Scan URL**.
-   - Once finished (1–4 minutes), choose a Jira project under **Project for new issues** and click **Sync to Jira** to create 4 Jira issues.
+   - Once finished (1–4 minutes), choose a Jira project under **Project for new issues** (on a brand-new site, create any Jira project first so the list is not empty) and click **Sync to Jira** to create 4 Jira issues.
    - Open a created Jira issue to view the ADF description and the **Accessibility** issue panel.
    - Add the **Accessibility overview (a11ychk)** gadget to a Jira dashboard (**Dashboards → create/edit → Add gadget**) to view open issue counts and compliance trend.
    - If Confluence is on the same site, pick a **Confluence space** under **Publish report to Confluence**, click **Publish report**, and open **Open the published Confluence report**.
