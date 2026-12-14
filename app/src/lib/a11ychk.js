@@ -84,5 +84,33 @@ export async function getScan(id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) {
     throw new A11ychkError(400, 'invalidRequest', 'Scan id is not valid.');
   }
-  return request('GET', `/api/v1/scans/${id}`);
+  return englishDescriptions(await request('GET', `/api/v1/scans/${id}`));
+}
+
+// A11Y Check는 요소별 진단 문장(failure_summary)을 검사할 때의 한국어로 저장해 두어 lang=en이어도 한국어로 온다.
+// 영어 화면과 Jira 이슈에 한국어가 섞이지 않게, 한글이 든 진단은 영어로 바꾼다.
+// 명도 대비는 수치가 쓸모 있어 숫자를 살려 옮기고, 나머지는 규칙 제목으로 대신한다.
+const HANGUL = /[\u3131-\uD79D]/;
+
+export function englishDescription(v) {
+  const d = v?.description;
+  if (!d || !HANGUL.test(d)) return d;
+  if (v.ruleId === 'color-contrast') {
+    const ratio = d.match(/(\d+(?:\.\d+)?)\s*\(/)?.[1];
+    const colors = [...d.matchAll(/#[0-9a-f]{3,8}/gi)].map((m) => m[0]);
+    const size = d.match(/(\d+(?:\.\d+)?pt(?:\s*\(\d+px\))?)/)?.[1];
+    const weight = d.match(/(?:두께|weight)\s*:\s*([a-z0-9]+)/i)?.[1];
+    if (ratio && colors.length >= 2) {
+      const parts = [`foreground color: ${colors[0]}`, `background color: ${colors[1]}`];
+      if (size) parts.push(`font size: ${size}`);
+      if (weight) parts.push(`font weight: ${weight}`);
+      return `Fix any of the following:\n  Element has insufficient color contrast of ${ratio} (${parts.join(', ')})`;
+    }
+  }
+  return `Fix any of the following:\n  ${v.title || v.ruleId}`;
+}
+
+function englishDescriptions(scan) {
+  if (!Array.isArray(scan?.violations)) return scan;
+  return { ...scan, violations: scan.violations.map((v) => ({ ...v, description: englishDescription(v) })) };
 }

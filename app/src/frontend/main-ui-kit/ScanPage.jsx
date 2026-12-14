@@ -233,11 +233,12 @@ export const ScanPage = ({ product }) => {
       {scan?.status === 'done' && (
         <Stack space="space.200">
           <Heading as="h2">Results for {scan.url}</Heading>
-          <Inline space="space.300">
-            <Text><Strong>Compliance rate:</Strong> {scan.summary.complianceRate}%</Text>
-            <Text><Strong>Violations:</Strong> {scan.summary.totalViolationNodes}</Text>
-            <Text><Strong>Critical:</Strong> {scan.summary.byImpact.critical}</Text>
-            <Text><Strong>Serious:</Strong> {scan.summary.byImpact.serious}</Text>
+          {/* Text는 p로 그려져 이웃한 p끼리 위 여백이 붙어 첫 항목만 떠 보이므로 Box로 하나씩 감싼다. */}
+          <Inline space="space.300" shouldWrap>
+            <Box><Text><Strong>Compliance rate:</Strong> {scan.summary.complianceRate}%</Text></Box>
+            <Box><Text><Strong>Violations:</Strong> {scan.summary.totalViolationNodes}</Text></Box>
+            <Box><Text><Strong>Critical:</Strong> {scan.summary.byImpact.critical}</Text></Box>
+            <Box><Text><Strong>Serious:</Strong> {scan.summary.byImpact.serious}</Text></Box>
           </Inline>
           {/^https:\/\/www\.a11ychk\.com\//.test(scan.reportUrl ?? '') && <Link href={scan.reportUrl} openNewTab>Open the full A11Y Check report</Link>}
           {product === 'Jira' && (
