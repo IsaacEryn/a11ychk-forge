@@ -12,7 +12,7 @@ Confluence page checks and Confluence report publishing require Confluence on th
   - Selects issue type `Bug` if available, then `Task`, then the first non-subtask type.
   - Adds labels (`a11ychk`, `a11ychk-<signature>`, `a11y-<impact>`), an `a11ychk` issue entity property, and an ADF description with page URL, impact, WCAG/KWCAG criteria, up to 15 failing CSS selectors and HTML snippets, failure details, and fix guidance.
   - On rescan of the same page, open `a11ychk` issues whose rule no longer fails are marked `resolved`, commented with the UTC rescan timestamp, and transitioned to a `Done` status category when an available transition exists.
-- **Jira issue panel**: The **Accessibility** panel on Jira issues shows the impact lozenge, current status (`Still failing` or `Fixed in last scan`), rule name and ID, WCAG/KWCAG criteria, failing element count and selector, a link to open the page, and the last checked UTC timestamp.
+- **Jira issue panel**: The **Accessibility** panel on Jira issues shows the impact lozenge, current status (`Still failing` or `Fixed in last scan`), rule name and ID, WCAG/KWCAG criteria, failing element count and selector, a link to open the page, and a UTC timestamp (when the failure was last seen, or when a rescan confirmed the fix).
 - **Confluence document accessibility check (in-Forge, requires Confluence)**:
   - Open **Check accessibility** from any Confluence page's `...` menu, or open **Accessibility (a11ychk)** in Confluence, paste a numeric page ID or a Confluence page URL containing `/pages/<id>` or `pageId=<id>` into **Confluence page link or ID**, and click **Check page**.
   - Parses Confluence Atlas Document Format (ADF) inside Forge without sending page content outside Atlassian.
