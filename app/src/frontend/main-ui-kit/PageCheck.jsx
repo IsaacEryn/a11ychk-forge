@@ -103,10 +103,10 @@ export const PageCheck = ({ auto = false }) => {
         <Stack space="space.150">
           <Heading as="h2">{result.title}</Heading>
           <Inline space="space.300" shouldWrap>
-            <Text><Strong>Elements checked:</Strong> {result.summary.checkedElements}</Text>
-            <Text><Strong>Problems:</Strong> {result.summary.totalViolationNodes}</Text>
-            <Text><Strong>Critical:</Strong> {result.summary.byImpact.critical}</Text>
-            <Text><Strong>Serious:</Strong> {result.summary.byImpact.serious}</Text>
+            <Box><Text><Strong>Elements checked:</Strong> {result.summary.checkedElements}</Text></Box>
+            <Box><Text><Strong>Problems:</Strong> {result.summary.totalViolationNodes}</Text></Box>
+            <Box><Text><Strong>Critical:</Strong> {result.summary.byImpact.critical}</Text></Box>
+            <Box><Text><Strong>Serious:</Strong> {result.summary.byImpact.serious}</Text></Box>
           </Inline>
           <PublishReport
             product="Confluence"
