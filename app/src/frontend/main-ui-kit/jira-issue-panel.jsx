@@ -34,17 +34,20 @@ const App = () => {
   }
   const v = state.violation;
   if (!v) return <Text>This issue is not linked to an accessibility violation.</Text>;
-  const lastSeenAt = typeof v.lastSeenAt === 'string' ? new Date(v.lastSeenAt) : null;
-  const lastChecked = lastSeenAt && Number.isFinite(lastSeenAt.getTime())
-    ? lastSeenAt.toISOString().slice(0, 16).replace('T', ' ')
-    : null;
+  const resolved = v.state === 'resolved';
+  // 고쳐진 이슈는 고친 걸 확인한 검사 시각을, 아니면 마지막으로 실패를 본 시각을 보여 준다.
+  const stamp = (raw) => {
+    const d = typeof raw === 'string' ? new Date(raw) : null;
+    return d && Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 16).replace('T', ' ') : null;
+  };
+  const lastChecked = resolved ? stamp(v.fixedAt) : stamp(v.lastSeenAt);
 
   return (
     <Stack space="space.150">
       <Inline space="space.100" alignBlock="center">
         <Lozenge appearance={IMPACT_APPEARANCE[v.impact]}>{v.impact}</Lozenge>
-        <Lozenge appearance={v.state === 'resolved' ? 'success' : 'default'}>
-          {v.state === 'resolved' ? 'Fixed in last scan' : 'Still failing'}
+        <Lozenge appearance={resolved ? 'success' : 'default'}>
+          {resolved ? 'Fixed in last scan' : 'Still failing'}
         </Lozenge>
       </Inline>
       <Text><Strong>Rule:</Strong> {v.title} ({v.ruleId})</Text>
@@ -60,7 +63,7 @@ const App = () => {
       ) : (
         <Text>Page: {String(v.pageUrl ?? '')}</Text>
       )}
-      {lastChecked && <Text>Last checked {lastChecked} UTC</Text>}
+      {lastChecked && <Text>{resolved ? 'Fix confirmed' : 'Last seen failing'} {lastChecked} UTC</Text>}
     </Stack>
   );
 };
