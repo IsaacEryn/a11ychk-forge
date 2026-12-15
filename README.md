@@ -33,7 +33,7 @@ Confluence page checks and Confluence report publishing require Confluence on th
 
 ### 1. Install the app
 
-1. Open the installation link: `<INSTALL_LINK>`
+1. Open the installation link. For Codegeist judges, the link is in the testing instructions on the Devpost submission.
 2. Choose the Jira Cloud and/or Confluence Cloud site to install the app into and approve the requested scopes (`storage:app`, `read:jira-work`, `write:jira-work`, `read:page:confluence`, `write:page:confluence`, `read:space:confluence`).
 
 ### 2. Connect an A11Y Check integration key (required for web page scans)
@@ -70,7 +70,7 @@ Confluence document checks work immediately with no key. To scan public web page
 
 ## How Judges Can Try It
 
-1. **Install** the app onto a Jira Cloud site (with Confluence on the same site to test Confluence features) using `<INSTALL_LINK>`.
+1. **Install** the app onto a Jira Cloud site (with Confluence on the same site to test Confluence features) using the installation link in the Devpost testing instructions.
 2. **Test Confluence page checks (no external key needed)**:
    - Create or open a Confluence page with an image missing alt text, a skipped heading level (for example, H1 to H3), a table without a header row, or a link labelled "click here".
    - Open the page `...` menu and choose **Check accessibility**.
