@@ -2,6 +2,8 @@
 
 An Atlassian Forge app for software teams working in Jira and Confluence. It scans public web pages via **A11Y Check** (`https://www.a11ychk.com`, an external web accessibility checking service run by the same author as this app) and checks Confluence pages inside Forge against WCAG 2.2 AA and Korean Web Content Accessibility Guidelines 2.2 (KWCAG 2.2). Web findings can be synced to Jira issues, inspected and rescanned through Atlassian MCP (`rovo:mcp`), closed on rescan, and summarized on Jira dashboards and Confluence pages.
 
+Demo video (3:22, English and Korean captions): https://youtu.be/ikiNfV2_WQM
+
 Confluence page checks and Confluence report publishing require Confluence on the same Atlassian site. Jira-only sites can run web scans, sync and close Jira issues, and use the Jira dashboard gadget.
 
 ## Features
